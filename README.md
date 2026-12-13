@@ -1,43 +1,147 @@
+# Replication of Finding any Waldo with Zero-Shot Invariant and Efficient Visual Search
 
-# <p align=center> Finding any Waldo with Zero-Shot Invariant and Efficient Visual Search</p>
-![Python 3.8](https://img.shields.io/badge/python-3.8-g) ![pytorch 1.12.0](https://img.shields.io/badge/pytorch-1.12.0-blue.svg)
+[![Python](https://img.shields.io/badge/Python-3.12-blue.svg)](https://www.python.org/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.14.0-orange.svg)](https://pytorch.org/)
 
-Authors: Mengmi Zhang, Jiashi Feng, Keng Teck Ma, Joo Hwee Lim, Qi Zhao, and Gabriel Kreiman
+Author: Pong Qi Natalyn (Nanyang Technological University). Supervised by Asst/P Zhang Mengmi, with day-to-day supervision from Yipeng.
 
-Our paper is published in Nature Communication. This is the official PyTorch codes for the paper. (Matlab codes [HERE](https://github.com/kreimanlab/VisualSearchZeroShot?tab=readme-ov-file)) 
+This is a fork of [ZhangLab-DeepNeuroCogLab/IVSN](https://github.com/ZhangLab-DeepNeuroCogLab/IVSN), used as the foundation for final year project CCDS26-0120, which extends IVSN from a single observer to two coordinating agents. The original README, abstract and framework figures remain in the parent repository. Original MATLAB code: [kreimanlab/VisualSearchZeroShot](https://github.com/kreimanlab/VisualSearchZeroShot).
 
-Free access to our manuscript [HERE](https://www.nature.com/articles/s41467-018-06217-x), supplementary material [HERE](http://klab.tch.harvard.edu/publications/PDFs/gk7627_supplement.pdf)
+Paper: [Nature Communications 9:3730](https://doi.org/10.1038/s41467-018-06217-x).
 
-## Abstract
-Searching for a target object in a cluttered scene constitutes a fundamental challenge in daily vision. Visual search must be selective enough to discriminate the target from distractors, invariant to changes in the appearance of the target, efficient to avoid exhaustive exploration of the image, and must generalize to locate novel target objects with zero-shot training. Previous work on visual search has focused on searching for perfect matches of a target after extensive category-specific training. Here, we show for the first time that humans can efficiently and invariantly search for natural objects in complex scenes. To gain insight into the mechanisms that guide visual search, we propose a biologically inspired computational model that can locate targets without exhaustive sampling and which can generalize to novel objects. The model provides an approximation to the mechanisms integrating bottom-up and top-down signals during search in natural scenes.
+Work on branch `ivsn-replication`.
 
+## Scope
 
-| ![Stimuli](images/cropped_2_1.jpg) | [![Target](images/waldo.JPG)](sampleimg/waldo.JPG) | [![attentionmap](GIF/AM.gif)](GIF/AM.gif) | [![fixatedplace](GIF/FP.gif)](GIF/FP.gif) |
-| :--------------------------: | :---------------------------------------------------: | :---------------------------------------: | :---------------------------------------: |
-|           Stimuli            |                        Target                         |   Attention Map predicted by our model    |               Fixated Place               |
+Selected panels of Figures 3, 4 and 5 are reproduced from the distributed data and the group's PyTorch implementation. Experiment 1 uses the paper's exact model configuration. Experiment 2 is run as a baseline rather than a faithful replication, for reasons given under Known discrepancies.
 
+| Figure | Experiment | Status |
+|---|---|---|
+| 3a, 3b, 3e | 1 — object arrays | Replicated, paper's exact configuration |
+| 3d, 4d, 5d | 1, 2, 3 — first-fixation latency | Replicated |
+| 4e | 2 — natural images | Baseline, not a faithful replication |
 
-## Framework
-The Invariant Visual Search Network (IVSN) model consists of a deep feed-forward network that mimics processing of features along ventral visual cortex, a way of temporarily storing information about the target tentatively associated with pre-frontal cortex, modulation of visual features in a top-down fashion to generate an attention map, and sequential selection of fixation locations.
+### Figure 3e — cumulative search performance
 
-<div align="center">
-<img src="images/IVSN_framework.png" alt="Editor" width="500">
-</div>
+| Fixation | Humans (here) | Published | IVSN (here) | Published | Chance |
+|---|---|---|---|---|---|
+| 1 | 0.262 | 0.26 | 0.297 | 0.32 | 0.167 |
+| 2 | 0.520 | 0.52 | 0.510 | 0.52 | 0.333 |
+| 3 | 0.689 | 0.69 | 0.673 | 0.67 | 0.500 |
+| 4 | 0.806 | 0.80 | 0.813 | 0.80 | 0.667 |
+| 5 | 0.887 | 0.89 | 0.910 | 0.89 | 0.833 |
+| 6 | 0.933 | 0.93 | 1.000 | 1.00 | 1.000 |
 
-## Visual search in natural images
+Mean fixations to target: humans 2.61 ± 0.20 (published 2.60 ± 0.22), IVSN 2.80 ± 1.64 (published 2.80 ± 1.71).
 
-### Downlad dataset
-You need to download the dataset from [HERE](https://drive.google.com/file/d/1ti0MT860zGEUu18BCCe9QEBHa46yBnC_/view?usp=drive_link), then move the dataset to 'codes/dataset/'
+### Figures 3d, 4d, 5d — first-fixation reaction time
 
-### COCO dataset
-run IVSN_COCO.ipynb
+| Panel | Experiment | Here | Published |
+|---|---|---|---|
+| 3d | object arrays | median 248 ms | median 248 ms |
+| 4d | natural design | 258.1 ± 135.2 ms | 285 ± 135 ms |
+| 5d | Waldo | 264.3 ± 112.4 ms | 264 ± 112 ms |
 
-### Natural dataset
-run IVSN_natural.ipynb
+Histogram peak heights are 0.218, 0.283 and 0.281 against roughly 0.21, 0.28 and 0.27 in the published panels, so the distributions match in shape and not only in summary statistics.
 
+## Repository layout
+
+```
+codes/
+  exp1_arrays.ipynb                Figures 3a, 3b, 3e. Self-contained.
+  first_fixation_rt.ipynb          Figures 3d, 4d, 5d. All three experiments.
+  exp2_naturaldesign.ipynb         Experiment 2 analysis. Loads saved results.
+  IVSN_natural.ipynb               Upstream Experiment 2 notebook.
+  IVSN_COCO.ipynb                  Upstream COCO notebook.
+  utils.py                         Upstream shared helpers.
+  naturaldesign/naturaldesign.py   Experiment 2 dataset loader.
+  dataset/                         Stimuli and psychophysics. Not versioned.
+results/
+  Array/ NaturalDesign/ Waldo/     Figures. PNGs and IVSN_res_myrun.pkl
+                                   are versioned. Large .pkl files are not.
+```
+
+`exp1_arrays.ipynb` imports neither `utils.py` nor the dataset loader. It loads images directly, builds the model inline, and scores by slot ranking.
+
+## Running the replication
+
+### Download dataset
+
+Download the three parts linked from the [original repository](https://github.com/kreimanlab/VisualSearchZeroShot) (about 9 GB; part 1 contains `array`, `naturaldesign`, `waldo` and `novelobj`) and extract into `codes/dataset/`.
+
+### Install
+
+```
+pip install torch torchvision numpy scipy matplotlib pillow pandas opencv-python
+```
+
+Tested with Python 3.12.14 and PyTorch 2.14.0 on Apple Silicon. Experiment 1 runs on CPU. Nothing is moved to MPS or CUDA.
+
+### Run
+
+Run `codes/exp1_arrays.ipynb` for Figures 3a, 3b and 3e. Run `codes/first_fixation_rt.ipynb` for Figures 3d, 4d and 5d. Run `codes/IVSN_natural.ipynb` then `codes/exp2_naturaldesign.ipynb` for Experiment 2. Notebooks change into `codes/` if not already there, so they run from either the repository root or `codes/`.
+
+## Model configuration
+
+Experiment 1 uses the paper's exact configuration.
+
+| Pathway | Input | Layers | Output |
+|---|---|---|---|
+| Search | 224×224 | `features[:30]` → relu5_3 | 14×14×512 |
+| Target | 28×28 | `features[:31]` → pool5 | 1×1×512 |
+
+The target's 1×1×512 output has exactly the shape of a `Conv2d(512, 1, kernel_size=1)` weight and is assigned directly as the kernel. The convolution computes, at each of the 196 spatial positions, the inner product between the local scene descriptor and the target descriptor.
+
+`ceil_mode = True` must be set on every `MaxPool2d` before any forward pass. MatConvNet rounds pooling output sizes up, PyTorch rounds down. For a 28×28 target the two diverge at pool3: ceiling gives 28→14→7→4→2→1, floor gives 28→14→7→3→1→0 and PyTorch raises `Calculated output size: (512x0x0)`. The condition is irrelevant at 512/32, where divisions are exact, which is why the upstream natural-design notebook runs without it.
+
+### Scoring in Experiment 1
+
+The human measure counts object visits, capped at six, so the model is scored to match. Upsample the attention map to 756×676, take the peak within each of the six slot boxes, rank the slots, and take the rank of the target slot as the fixation count. No central starting fixation is forced, because an array's centre is empty and the published IVSN curve starts at 0.32, well above the 1/6 chance level. This is a design decision, not something the paper states.
+
+## Changes to upstream code
+
+Five compatibility changes were required before the upstream notebook would run. None alters the method.
+
+| File | Change |
+|---|---|
+| `IVSN_natural.ipynb` cell 0 | Google Drive mount and Colab path replaced with a local working-directory change |
+| `utils.py` line 27 | `from google.colab.patches import cv2_imshow` replaced with a matplotlib equivalent |
+| `utils.py` line 118 | `pd.value_counts(...)` → `pd.Series(...).value_counts()`, removed in pandas 3.0 |
+| `naturaldesign/naturaldesign.py` | `__len__` counted all directory entries, so a hidden `.ipynb_checkpoints` directory was counted as a stimulus and the loop requested a 241st image from a 240-image set. Restricted to `.jpg`. |
+| — | Output directories referenced by the notebook did not exist. Created. |
+
+Run `git diff main -- codes/utils.py codes/naturaldesign/` to see the first four.
+
+## Findings about the distributed dataset
+
+Undocumented upstream, and established here.
+
+**Subject selection.** The paper reports 15 subjects per experiment. The data holds 15, 16 and 17 files. The published set is those with an `_oracle` file: arrays 15 of 15, natural design 15 of 16 excluding `subj01-mm`, Waldo 15 of 17 excluding `subj01-mm` and `subj17-ni`. The rule was derived from the natural-design `valid_paths_zhiwei` folder and applied unchanged to the others.
+
+**Trial ordering differs between files, including within the same `.mat`.** Array `scoremat` rows are in image order. Natural-design and Waldo `FixData` rows are in shuffled presentation order, mapped back through `naturaldesign_seq.mat` and `array_seq.mat`. Pairing them incorrectly gives 19 per cent agreement against 99.7 per cent when correct. Always test the ordering.
+
+**Array slot geometry is not in `readgt.m`.** That script loads `../psy/exp.mat`, which is absent from the download. The six positions were recovered by template matching across all 300 arrays, with match scores at or above 0.978: 156×156 boxes in a 676×756 image, hexagon, clockwise from lower-left, with the slot index equal to `find(arraycate == targetcate)`.
+
+**Infinite inhibition of return is the default, not an option.** `searchProcess` in `utils.py` writes zeros into the window around each fixation and nothing restores them.
+
+**A find is decided by window overlap, not by the fixation pixel.** The window size therefore serves as both suppression radius and hit tolerance.
+
+**The original MATLAB repository cannot produce Figure 3 on its own.** It computes attention maps only, with no winner-take-all, inhibition of return, fixation counting or target test.
+
+## Known discrepancies
+
+**Figure 3e, IVSN, at or below 0.023 at every fixation.** About seven arrays in 300. Most likely input normalisation. Torchvision's ImageNet statistics are used here and the original preprocessing is not documented.
+
+**Figure 4d, mean 27 ms low.** The standard deviation matches to 0.2 ms and the distribution peak matches, so the measured quantity is right. A shift with the spread preserved suggests a constant offset or a different trial set. No filter tested moved it by more than 5 ms.
+
+**Experiment 2 is a baseline, not a replication.** The upstream notebook passes the target through `features[:30]` at 32×32, giving a 2×2×512 modulation kernel rather than the paper's 1×1×512 from pool5, and resizes the search image whole to 512×512 rather than tiling at 224×224. The inhibition window of 200 px and the image geometry of 1024×1280 do match.
+
+**Experiment 2 human trial selection does not reconcile.** Three defensible definitions over the 15 oracle subjects give 8.56 ± 1.16, 8.84 ± 1.16 and 6.10 ± 0.80 fixations. The paper quotes 6.2 ± 0.7, but its plotted curve appears to correspond to a different selection.
 
 ## Citation
-If you find our repo useful for your research, please cite us:
+
+Please cite the original paper.
+
 ```
 @article{zhang2018finding,
   title={Finding any Waldo with zero-shot invariant and efficient visual search},
@@ -52,6 +156,8 @@ If you find our repo useful for your research, please cite us:
 ```
 
 ## License
+
 Licensed under a [Creative Commons Attribution-NonCommercial 4.0 International](https://creativecommons.org/licenses/by-nc/4.0/) for Non-commercial use only.
 Any commercial use should get formal permission first.
 
+Upstream code remains the work of its authors. Changes made in this fork are listed above and carry the same licence.
