@@ -1,16 +1,18 @@
-"""One IVSN pipeline for Experiments 1, 2 and 3, following the original code (kreimanlab/VisualSearchZeroShot).
+"""One IVSN pipeline for Experiments 1, 2 and 3, configured per experiment from the original code
+(kreimanlab/VisualSearchZeroShot). One code path; CONFIG says, per experiment, what the original scripts do.
 
 Common to all three: the authors' Caffe VGG16 weights with the Lua preprocessing (caffe_vgg.py); search
-through layer 30, target (28x28) through layer 31 (pool5), so a 1x1x512 kernel; and three details of
-the original code that the first PyTorch rebuild left out:
-  1. resize to 1028 rows before tiling: PreprocessNaturalDesign.m and PreprocessWaldoImage.m resize the
-     search image (bicubic) to 1028x1280 and cut it with blockproc 224. Exp 1 does not tile: the Lua
-     scales the whole array to 224x224, so this detail does not apply there.
-  2. padding 1 on the 1x1 convolution: nn.SpatialConvolution(512,1,1,1,1,1,1,1) in all three Lua
-     scripts, so each 224 input gives a 16x16 map, not 14x14.
-  3. Torch7-style resampling: image.scale's default bilinear (no antialiasing, corner-aligned) for the
-     target and the search input; maps resized with MATLAB's default bicubic imresize.
-Inputs are grayscale for Exps 1 and 2 and colour for Exp 3, as each Lua script loads them.
+through layer 30, target (28x28) through layer 31 (pool5), so a 1x1x512 kernel.
+The three details checked in each original script (CONFIG holds the file:line evidence):
+  tile_rows  resize to 1028 rows, then blockproc 224 (Preprocess*.m:13,16). Exp 1 has no tiling: its Lua
+             scales the whole array to 224x224 (IVSNtopdown_30_31_array.lua:78).
+  pad        padding of the 1x1 convolution: nn.SpatialConvolution(512,1,1,1,1,1,1,1) -> padW = padH = 1,
+             16x16 map per 224 input.
+  torch7     Torch7 image.scale (default 'bilinear', image.c Main_scaleLinear_rowcol): separable;
+             enlarging = corner-aligned linear interpolation, shrinking = area average (box filter);
+             on 'double' tensors with no rounding. Map resizing: MATLAB imresize default (bicubic).
+In the original scripts all three are present wherever they can apply, so the three configurations differ
+only in what the experiments themselves differ in (tiling, colour, window).
 Search (Exps 2, 3): winner-take-all on the min-max-normalised map, no forced centre, permanent inhibition
 of a win x win window (x-win/2+1 .. x+win/2) clipped to the 1024x1280 ground truth, target found when
 that window overlaps the target box (visAttentionMap_*.m; Methods: bounding box).
@@ -25,14 +27,90 @@ import run_caffe as RC
 H, W, ROWS, TILE, TGT = 1024, 1280, 1028, 224, 28
 torch.set_grad_enabled(False)
 
+L_ARR, L_ND, L_W = "IVSNtopdown_30_31_array.lua", "IVSNtopdown_30_31_naturaldesign.lua", "IVSNtopdown_30_31_waldo.lua"
+CONFIG = {
+    1: dict(tile_rows=None, pad=1, torch7=True, colour=False, win=None,
+            evidence={"tile_rows": "absent: no Preprocess script; " + L_ARR + ":78 scales the whole array to 224",
+                      "pad": L_ARR + ":50 nn.SpatialConvolution(NumTemplates,1,ConvSize,ConvSize,1,1,1,1)",
+                      "torch7": L_ARR + ":78, :83 image.scale(stimuli|target, ...); map imresize, visAttentionMap_array.m:8"}),
+    2: dict(tile_rows=ROWS, pad=1, torch7=True, colour=False, win=200,
+            evidence={"tile_rows": "PreprocessNaturalDesign.m:13 imresize(img, [1028 1280]); :16 blockproc 224",
+                      "pad": L_ND + ":55 nn.SpatialConvolution(NumTemplates,1,ConvSize,ConvSize,1,1,1,1)",
+                      "torch7": L_ND + ":83, :95 image.scale(target|stimuli, ...); map imresize, visAttentionMap_naturaldesign.m:61"}),
+    3: dict(tile_rows=ROWS, pad=1, torch7=True, colour=True, win=100,
+            evidence={"tile_rows": "PreprocessWaldoImage.m:13 imresize(img, [1028 1280]); :16 blockproc 224",
+                      "pad": L_W + ":55 nn.SpatialConvolution(NumTemplates,1,ConvSize,ConvSize,1,1,1,1)",
+                      "torch7": L_W + ":83, :94 image.scale(target|stimuli, ...); map imresize, visAttentionMap_waldo.m:61"}),
+}
+
+
+def _torch7_matrix(src, dst):
+    """Weights of Torch7's 1-D Main_scaleLinear_rowcol (image.c), as a dst x src matrix. float32 like the C."""
+    M = np.zeros((dst, src))
+    if dst > src:
+        if src == 1:
+            M[:, 0] = 1
+        else:
+            scale = np.float32(src - 1) / np.float32(dst - 1)
+            for di in range(dst - 1):
+                f = np.float32(di) * scale
+                i = int(f)
+                f = np.float32(f - i)
+                M[di, i] += 1 - f
+                M[di, i + 1] += f
+        M[dst - 1] = 0
+        M[dst - 1, src - 1] = 1
+    elif dst < src:
+        scale = np.float32(src) / np.float32(dst)
+        i0, f0 = 0, np.float32(0)
+        for di in range(dst):
+            f1 = np.float32(np.float32(di + 1) * scale)
+            i1 = int(f1)
+            f1 = np.float32(f1 - i1)
+            row = np.zeros(src)
+            row[i0] += 1 - f0
+            row[i0 + 1:i1] += 1
+            if i1 < src:
+                row[i1] += f1
+            M[di] = row / row.sum()
+            i0, f0 = i1, f1
+    else:
+        M = np.eye(src)
+    return M
+
 
 def torch7_scale(im, size):
-    """Torch7 image.scale(src, w, h), default 'bilinear': no antialiasing, corner-aligned samples."""
-    a = np.asarray(im, np.float32)
-    x = torch.from_numpy(a if a.ndim == 3 else a[..., None]).permute(2, 0, 1)[None]
-    y = F.interpolate(x, size=(size[1], size[0]), mode="bilinear", align_corners=True)[0].permute(1, 2, 0)
-    y = y.clamp(0, 255).round().byte().numpy()
-    return Image.fromarray(y if a.ndim == 3 else y[..., 0])
+    """Torch7 image.scale(src, w, h) on a 'double' image: float HxWx3 (0..255 scale), no rounding."""
+    a = np.asarray(im, np.float64)
+    a = a if a.ndim == 3 else a[..., None]
+    My, Mx = _torch7_matrix(a.shape[0], size[1]), _torch7_matrix(a.shape[1], size[0])
+    return np.einsum("ys,sxc->yxc", My, np.einsum("xs,ysc->yxc", Mx, a)).astype(np.float32)
+
+
+def _cubic(x, a=-0.5):
+    x = np.abs(x)
+    return np.where(x <= 1, (a + 2) * x**3 - (a + 3) * x**2 + 1,
+                    np.where(x < 2, a * x**3 - 5 * a * x**2 + 8 * a * x - 4 * a, 0))
+
+
+def _matlab_bicubic_matrix(src, dst):
+    """MATLAB imresize 'bicubic' (Keys a = -0.5, pixel-centre mapping, replicated edges), enlarging."""
+    assert dst >= src
+    u = (np.arange(1, dst + 1) / (dst / src)) + 0.5 * (1 - 1 / (dst / src))
+    left = np.floor(u - 2)
+    idx = left[:, None] + np.arange(4)[None] + 1
+    w = _cubic(u[:, None] - idx)
+    w /= w.sum(1, keepdims=True)
+    M = np.zeros((dst, src))
+    for r in range(dst):
+        for k in range(4):
+            M[r, int(np.clip(idx[r, k], 1, src)) - 1] += w[r, k]
+    return M
+
+
+def bicubic(a, size):
+    """MATLAB imresize(a, [h w]) default bicubic, for a (small) float map; size = (width, height)."""
+    return (_matlab_bicubic_matrix(a.shape[0], size[1]) @ a @ _matlab_bicubic_matrix(a.shape[1], size[0]).T).astype(np.float32)
 
 
 def load(path, colour):
@@ -41,45 +119,49 @@ def load(path, colour):
     return im.convert("RGB") if colour else im.convert("L").convert("RGB")
 
 
-def bicubic(a, size):
-    """MATLAB imresize default (bicubic) for a float map; size = (width, height)."""
-    return np.asarray(Image.fromarray(a.astype(np.float32)).resize(size, Image.BICUBIC))
-
-
 def nets():
     return RC.build("caffe")
 
 
-def kernel(net, target_path, colour):
+def _scale(im, size, cfg):
+    """Input resize to `size` (w, h): Torch7 image.scale when cfg['torch7'], else PIL bilinear."""
+    return torch7_scale(im, size) if cfg["torch7"] else np.asarray(im.resize(size, Image.BILINEAR), np.float32)
+
+
+def _map_resize(a, size, cfg):
+    """Map resize to `size` (w, h): MATLAB bicubic imresize when cfg['torch7'], else torch bilinear."""
+    if cfg["torch7"]:
+        return bicubic(a, size)
+    return F.interpolate(torch.from_numpy(a)[None, None], size=(size[1], size[0]), mode="bilinear",
+                         align_corners=False)[0, 0].numpy()
+
+
+def attention_map(net, exp, stim_path, target_path, size=None):
+    """IVSN attention map for one search image, configured by CONFIG[exp].
+    Untiled (Exp 1): whole image to 224, map resized to `size` (w, h).
+    Tiled (Exps 2, 3): image resized to tile_rows x 1280, blockproc-224 tiles each scaled to 224,
+    each tile map resized to its tile; returns a tile_rows x 1280 map."""
+    cfg = CONFIG[exp]
     sn, tn, to_t = net
-    t = tn(to_t(torch7_scale(load(target_path, colour), (TGT, TGT))).unsqueeze(0))
+    t = tn(to_t(_scale(load(target_path, cfg["colour"]), (TGT, TGT), cfg)).unsqueeze(0))
     assert t.shape == (1, 512, 1, 1)
-    return t
+    n = 14 + 2 * cfg["pad"]
 
+    def one(im):
+        a = F.conv2d(sn(to_t(_scale(im, (TILE, TILE), cfg)).unsqueeze(0)), t, padding=cfg["pad"])
+        assert a.shape == (1, 1, n, n)
+        return a[0, 0].numpy()
 
-def map16(net, im224, t):
-    """16x16 attention map for one 224x224 input (padding 1)."""
-    sn, tn, to_t = net
-    a = F.conv2d(sn(to_t(im224).unsqueeze(0)), t, padding=1)
-    assert a.shape == (1, 1, 16, 16)
-    return a[0, 0].numpy()
-
-
-def array_map(net, stim_path, target_path, size):
-    """Exp 1: whole array scaled to 224 (no tiling), 16x16 map resized bicubic to `size` (w, h)."""
-    t = kernel(net, target_path, colour=False)
-    return bicubic(map16(net, torch7_scale(load(stim_path, False), (TILE, TILE)), t), size)
-
-
-def tiled_map(net, stim_path, target_path, colour):
-    """Exps 2, 3: 1028x1280 map from blockproc-224 tiles, each 16x16 map resized bicubic to its tile."""
-    t = kernel(net, target_path, colour)
-    img = load(stim_path, colour).resize((W, ROWS), Image.BICUBIC)
-    out = np.zeros((ROWS, W), np.float32)
-    for y in range(0, ROWS, TILE):
+    img = load(stim_path, cfg["colour"])
+    if cfg["tile_rows"] is None:
+        return _map_resize(one(img), size, cfg)
+    rows = cfg["tile_rows"]
+    img = img.resize((W, rows), Image.BICUBIC)
+    out = np.zeros((rows, W), np.float32)
+    for y in range(0, rows, TILE):
         for x in range(0, W, TILE):
-            tile = img.crop((x, y, min(x + TILE, W), min(y + TILE, ROWS)))
-            out[y:y + tile.size[1], x:x + tile.size[0]] = bicubic(map16(net, torch7_scale(tile, (TILE, TILE)), t), tile.size)
+            tile = img.crop((x, y, min(x + TILE, W), min(y + TILE, rows)))
+            out[y:y + tile.size[1], x:x + tile.size[0]] = _map_resize(one(tile), tile.size, cfg)
     return out
 
 
@@ -115,7 +197,7 @@ def exp1(net=None):
     slots = RC.target_slots()
     rank, order = [], []
     for n in range(300):
-        a = array_map(net, f"{RC.ARR}stimuli/array_{n+1}.jpg", f"{RC.ARR}target/target_{n+1}.jpg", (RC.IMG_W, RC.IMG_H))
+        a = attention_map(net, 1, f"{RC.ARR}stimuli/array_{n+1}.jpg", f"{RC.ARR}target/target_{n+1}.jpg", (RC.IMG_W, RC.IMG_H))
         peak = {k: a[y0:y1 + 1, x0:x1 + 1].max() for k, (x0, y0, x1, y1) in RC.BOXES.items()}
         o = sorted(peak, key=peak.get, reverse=True)
         order.append(o)
@@ -127,7 +209,7 @@ ND = "dataset/naturaldesign/"
 
 
 def exp2_map(net, n):
-    return tiled_map(net, f"{ND}stimuli/img{n:03}.jpg", f"{ND}target/t{n:03}.jpg", colour=False)
+    return attention_map(net, 2, f"{ND}stimuli/img{n:03}.jpg", f"{ND}target/t{n:03}.jpg")
 
 
 def exp2(net=None):
@@ -135,7 +217,7 @@ def exp2(net=None):
     net = net or nets()
     res, paths = [], {}
     for n in range(1, 241):
-        k, p = search(exp2_map(net, n), gt_box(f"{ND}gt/gt{n}.jpg"), win=200, keep=30)
+        k, p = search(exp2_map(net, n), gt_box(f"{ND}gt/gt{n}.jpg"), win=CONFIG[2]["win"], keep=30)
         res.append(k)
         paths[n] = p
     return res, paths
@@ -144,7 +226,7 @@ def exp2(net=None):
 def exp3_map(net, name):
     """Waldo map with the instruction panel (if any) set to the map's minimum (Methods: discarded)."""
     import exp3_waldo as X
-    a = tiled_map(net, X.WD + "stimuli/" + name, X.WD + "target/waldo.JPG", colour=True)
+    a = attention_map(net, 3, X.WD + "stimuli/" + name, X.WD + "target/waldo.JPG")
     m = X.panel(name)
     if m is not None:
         mm = np.zeros(a.shape, bool)
@@ -159,5 +241,5 @@ def exp3(net=None):
     net = net or nets()
     res, paths = {}, {}
     for name in X.NAMES:
-        res[name], paths[name] = search(exp3_map(net, name), gt_box(X.WD + "gt/gt" + name[7:]), win=100, keep=80)
+        res[name], paths[name] = search(exp3_map(net, name), gt_box(X.WD + "gt/gt" + name[7:]), win=CONFIG[3]["win"], keep=80)
     return res, paths
