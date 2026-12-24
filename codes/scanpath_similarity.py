@@ -103,6 +103,120 @@ def pair_scores(A, B, N_):
     return np.where(valid, diag[:, 1:], np.nan)
 
 
+# ---------------- ScanMatch quantisation (ref 53: Cristino et al. 2010), Experiments 2-3 ----------------
+# The ScanMatch toolbox (ScanMatch_Struct.m defaults, as called with no arguments by the lab's later
+# RefixationModel/IOR_NC/fcn_MMevalSS.m): Xres 1024, Yres 768, 12 x 8 bins, Threshold 3.5, GapValue 0,
+# TempBin 0. The lab's code rescales the 1280 x 1024 image coordinates to 1024 x 768 first.
+# Ref 53 itself: the grid is per experiment (its 12 x 8 example used a cutoff of 5.5), and the threshold
+# is "2 standard deviations of all the saccade amplitudes in a particular experiment" in bin units
+# (toolbox: 2 * std(amplitude px) / (Xres / Xbin)). Gap 0 in all its experiments. Score: NW score /
+# (max(SubMatrix) * length of the longer sequence).
+SM_XRES, SM_YRES, IMG_W, IMG_H = 1024, 768, 1280, 1024
+
+
+def sm_mask(xbin=12, ybin=8, X=SM_XRES, Y=SM_YRES):
+    """ScanMatch_GridMask.m: Y x X array of 0-based bin numbers (row-major, xbin per row)."""
+    array = np.arange(xbin * ybin).reshape(ybin, xbin)
+    xn = np.floor(np.arange(1, xbin + 1 - xbin / X + 1e-9, xbin / X)).astype(int)[:X]   # 1-based bin columns
+    yn = np.floor(np.arange(1, ybin + 1 - ybin / Y + 1e-9, ybin / Y)).astype(int)[:Y]
+    return array[np.ix_(yn - 1, xn - 1)]
+
+
+def sm_letters(pts, mask):
+    """ScanMatch_FixationToSequence.m after the lab's rescaling to 1024 x 768: uint16 rounding, 0 -> 1,
+    clip to the screen, look up the mask (1-based pixel coordinates)."""
+    p = np.asarray(pts, float).reshape(-1, 2)
+    if len(p) == 0:
+        return np.zeros(0, int)
+    x = np.clip(np.round(p[:, 0] / IMG_W * SM_XRES), 0, 65535); y = np.clip(np.round(p[:, 1] / IMG_H * SM_YRES), 0, 65535)
+    x[x == 0] = 1; y[y == 0] = 1
+    x[x > SM_XRES] = SM_XRES - 1; y[y > SM_YRES] = SM_YRES - 1
+    return mask[y.astype(int) - 1, x.astype(int) - 1]
+
+
+def sm_submatrix(xbin=12, ybin=8, threshold=3.5):
+    """ScanMatch_CreateSubMatrix.m: |d - max d| - (max d - Threshold) = Threshold - d, d the Euclidean
+    distance between bins in bin units. Positive within the threshold, negative beyond."""
+    r, c = np.divmod(np.arange(xbin * ybin), xbin)
+    d = np.hypot(r[:, None] - r[None], c[:, None] - c[None])
+    return np.abs(d - d.max()) - (d.max() - threshold)
+
+
+def sm_threshold(exp, xbin=12):
+    """Ref 53's rule: 2 SD of all human saccade amplitudes in the experiment (including the first saccade
+    from the central start), in 1024 x 768 pixels, divided by the bin width Xres / Xbin."""
+    H = _HUMANS[exp] if exp in _HUMANS else humans(exp)
+    amp = []
+    for f in H:                                   # the central start is not in H: reread the files for it
+        fd = L(f)["FixData"]
+        for t in range(len(fd.Fix_posx)):
+            x = np.atleast_1d(fd.Fix_posx[t]).astype(float) / IMG_W * SM_XRES
+            y = np.atleast_1d(fd.Fix_posy[t]).astype(float) / IMG_H * SM_YRES
+            amp += list(np.hypot(np.diff(x), np.diff(y)))
+    return 2 * np.std(amp, ddof=1) / (SM_XRES / xbin), len(amp)
+
+
+def pair_scores_sub(A, B, N_, S, gap=0.0):
+    """As pair_scores, but Needleman-Wunsch with substitution matrix S and gap value `gap`
+    (ScanMatch_nwAlgo.m), normalised by max(S) * x (ScanMatch.m: max(S) * the longer length, = x here)."""
+    n = len(A)
+    out = np.full((n, N_), np.nan)
+    if n == 0:
+        return out
+    a = np.zeros((n, N_), int); b = np.zeros((n, N_), int)
+    la = np.array([min(len(s), N_) for s in A]); lb = np.array([min(len(s), N_) for s in B])
+    for k in range(n):
+        a[k, :la[k]] = A[k][:N_]; b[k, :lb[k]] = B[k][:N_]
+    prev = gap * np.arange(N_ + 1, dtype=float)[None].repeat(n, 0)
+    diag = np.zeros((n, N_ + 1))
+    for i in range(1, N_ + 1):
+        cur = np.empty((n, N_ + 1)); cur[:, 0] = gap * i
+        sub = S[a[:, i - 1:i], b]                 # (n, N_)
+        for j in range(1, N_ + 1):
+            cur[:, j] = np.maximum(np.maximum(prev[:, j] + gap, cur[:, j - 1] + gap), prev[:, j - 1] + sub[:, j - 1])
+        diag[:, i] = cur[:, i] / (S.max() * i)
+        prev = cur
+    m = np.minimum(la, lb)
+    valid = np.arange(1, N_ + 1)[None] <= m[:, None]
+    return np.where(valid, diag[:, 1:], np.nan)
+
+
+def bars_scanmatch(exp, threshold=3.5, xbin=12, ybin=8, gap=0.0, reps=100, seed=0, overwrite=True, chance=True):
+    """Experiments 2-3 with ScanMatch letters and scoring, otherwise as bars(): Figure 6 aggregation, first
+    fixation kept, _oracle human files. Returns per-subject curves (15, N) for each bar."""
+    if exp not in _HUMANS:
+        _HUMANS[exp] = humans(exp)
+    H = _HUMANS[exp]
+    subj = sorted(H)
+    keys = sorted(H[subj[0]])
+    model = ivsn_paths(exp, overwrite)
+    rng = np.random.default_rng(seed)
+    Nx = N[exp]
+    mask, S = sm_mask(xbin, ybin), sm_submatrix(xbin, ybin, threshold)
+    lab_h = {k: {s: tuple(prep(sm_letters(p, mask), Nx) for p in H[s][k]) for s in subj} for k in keys}
+    lab_m = {k: prep(sm_letters(model[k], mask), Nx) for k in keys}
+    lab_c = {k: [prep(sm_letters(p, mask), Nx) for p in chance_paths(exp, k, rng, reps)] for k in keys} if chance else {}
+    per = lambda sc: np.array([subject_curve(x) for x in sc])
+    out = {}
+    A = [lab_h[k][s][0] for s in subj for k in keys]; B = [lab_h[k][s][1] for s in subj for k in keys]
+    out["Human-Within"] = per(pair_scores_sub(A, B, Nx, S, gap).reshape(len(subj), len(keys), Nx))
+    A, B, who = [], [], []
+    for i, s in enumerate(subj):
+        for t in subj:
+            if t != s:
+                for k in keys:
+                    A.append(lab_h[k][s][0]); B.append(lab_h[k][t][0]); who.append(i)
+    sc, who = pair_scores_sub(A, B, Nx, S, gap), np.array(who)
+    out["Human-Between"] = np.array([subject_curve(sc[who == i]) for i in range(len(subj))])
+    A = [lab_h[k][s][0] for s in subj for k in keys]; B = [lab_m[k] for s in subj for k in keys]
+    out["IVSN"] = per(pair_scores_sub(A, B, Nx, S, gap).reshape(len(subj), len(keys), Nx))
+    if chance:
+        A = [lab_h[k][s][0] for s in subj for k in keys for _ in range(reps)]
+        B = [c for s in subj for k in keys for c in lab_c[k]]
+        out["Chance"] = per(pair_scores_sub(A, B, Nx, S, gap).reshape(len(subj), -1, Nx))
+    return out
+
+
 def subject_curve(sc):
     """Pair-by-length scores of one subject -> its curve: mean over images (pairs) at each length.
     A Figure 6 bar is the mean of this curve over lengths (it equals the mean of the published
@@ -226,18 +340,21 @@ def chance_paths(exp, key, rng, reps=100, model="location"):
 _HUMANS, _SLOTS = {}, None
 
 
-def ivsn_paths(exp):
+def ivsn_paths(exp, overwrite=True):
+    """IVSN scanpaths. overwrite=True: the headline run, the original code with the Lua's shared-buffer
+    overwrite (*_overwrite.pkl); False: the method as the Methods describe it."""
     import pickle
+    sfx = "_overwrite" if overwrite else ""
     if exp == 1:
-        with open("../results/Array/IVSN_rank_origcode.pkl", "rb") as fh:
+        with open(f"../results/Array/IVSN_rank_origcode{sfx}.pkl", "rb") as fh:
             d = pickle.load(fh)
         return {n: list(o[:r]) for n, (o, r) in enumerate(zip(d["order"], d["rank"]))}
     f = "../results/NaturalDesign/" if exp == 2 else "../results/Waldo/"
-    with open(f + "IVSN_scanpath_origcode_jpeg.pkl", "rb") as fh:
+    with open(f + f"IVSN_scanpath_origcode_jpeg{sfx}.pkl", "rb") as fh:
         return {k: [tuple(map(float, q)) for q in v] for k, v in pickle.load(fh).items()}
 
 
-def bars(exp, bw=None, assign="within", drop_first=False, chance_model="location", reps=100, seed=0, curves=False, chance=True):
+def bars(exp, bw=None, assign="within", drop_first=False, chance_model="location", reps=100, seed=0, curves=False, chance=True, overwrite=True):
     """Per-subject scores (15,) for within-subject, between-subject, IVSN-human and chance-human
     (curves=True: per-subject curves (15, N) instead, before the mean over lengths)."""
     if exp not in _HUMANS:
@@ -245,7 +362,7 @@ def bars(exp, bw=None, assign="within", drop_first=False, chance_model="location
     H = _HUMANS[exp]
     subj = sorted(H)
     keys = sorted(H[subj[0]])
-    model = ivsn_paths(exp)
+    model = ivsn_paths(exp, overwrite)
     rng = np.random.default_rng(seed)
     Nx = N[exp]
     lab_h, lab_m, lab_c = {}, {}, {}
