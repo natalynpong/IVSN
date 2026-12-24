@@ -18,3 +18,15 @@ s8d_exp1 = {"Human-Within": [0.354, 0.463, 0.498, 0.537, 0.560, 0.571],
             "Human-Between": [0.280, 0.401, 0.445, 0.487, 0.517, 0.527],
             "IVSN": [0.198, 0.332, 0.409, 0.448, 0.499, 0.508],
             "Chance": [0.039, 0.037, 0.027, 0.019, 0.011, 0.008]}
+
+# Supplementary Figure 8E (Experiment 2, lengths 5-30) and 8F (Experiment 3, lengths 10-80), read the same
+# way. Where the within- and between-subject curves overlap (8E, lengths 10-20) the merged red run is
+# split by line width (thick within on top), so those points are good to about 0.01.
+s8e_len = [5, 10, 15, 20, 25, 30]
+s8e_exp2 = {"Human-Within": [0.433, 0.398, 0.388, 0.384, 0.393, 0.408],
+            "Human-Between": [0.407, 0.384, 0.376, 0.366, 0.356, 0.360],
+            "IVSN": [0.288, 0.281, 0.279, 0.288, 0.286, 0.273]}
+s8f_len = [10, 20, 30, 40, 50, 60, 70, 80]
+s8f_exp3 = {"Human-Within": [0.362, 0.360, 0.357, 0.354, 0.361, 0.374, 0.377, 0.473],
+            "Human-Between": [0.311, 0.327, 0.325, 0.323, 0.339, 0.345, 0.342, 0.340],
+            "IVSN": [0.245, 0.265, 0.276, 0.282, 0.276, 0.283, 0.287, 0.299]}
