@@ -142,6 +142,21 @@ Tested with Python 3.12.14 and PyTorch 2.14.0 on Apple Silicon. Experiment 1 run
 
 Run `codes/run_pipeline.py` from `codes/` to regenerate or verify the headline IVSN results (needs the Caffe weights). Run `codes/exp1_arrays.ipynb` for Figures 3a, 3b, 3c and 3e. Run `codes/first_fixation_rt.ipynb` for Figures 3d, 4d and 5d. Run `codes/exp2_naturaldesign_ivsn.ipynb` for Figures 4a, 4b, 4c and the IVSN Figure 4e curve. It loads the committed IVSN outputs, or reruns IVSN if they are missing; the attention-map panels need the Caffe weights. Run `codes/exp3_waldo.ipynb` for Figures 5a, 5b, 5c and 5e. Run `codes/exp2_naturaldesign.ipynb` for the human Figure 4e curve; it loads the committed lab-notebook run `IVSN_res_myrun.pkl`, which upstream `codes/IVSN_natural.ipynb` produced. Notebooks change into `codes/` if not already there, so they run from either the repository root or `codes/`.
 
+### Commit hook
+
+`.git/hooks/commit-msg` rejects any commit message containing `Co-Authored-By` or `Claude` (case-insensitive; `#` comment lines are ignored). Git does not version hooks, so after a fresh clone reinstall it:
+
+```sh
+cat > .git/hooks/commit-msg <<'HOOK'
+#!/bin/sh
+if grep -v '^#' "$1" | grep -qiE 'co-authored-by|claude'; then
+    echo "commit-msg hook: message contains 'Co-Authored-By' or 'Claude'; commit rejected." >&2
+    exit 1
+fi
+HOOK
+chmod +x .git/hooks/commit-msg
+```
+
 ## Model configuration
 
 All three experiments use `codes/ivsn_pipeline.py`, configured per experiment (`CONFIG`) from the authors' original scripts, with the file and line for each setting:
