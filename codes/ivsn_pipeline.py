@@ -15,7 +15,15 @@ The three details checked in each original script (CONFIG holds the file:line ev
              MATLAB's default Quality 75). PIL at quality 75 reproduces the authors' own tiles in
              choppednaturaldesign/ and choppedwaldo/ (same tables, grey / 4:2:0 colour; mean |diff| <= 0.02).
              Exp 1 writes no tiles: its Lua reads the array JPEG directly.
-In the original scripts all three are present wherever they can apply, so the three configurations differ
+  overwrite  the Lua builds model_stimuli and model_target from the same cmodel:get(i) modules (loadcaffe's
+             ReLUs are in place) and forwards the search image first, then the target. The target pass resizes
+             the shared conv5_3 output buffer to 1x512x2x2 without reallocating, so the first 2048 values
+             (channels 0-10) of the search image's relu5_3 features hold the target's relu5_3 when the 1x1
+             convolution runs. A side effect of the original code, not part of the method in the Methods.
+             Emulating it reproduces all 62 raw maps the authors distribute (choppednaturaldesign/,
+             choppedwaldo/ *_layertopdown.mat; results/result_30_31_{1,2}.mat) to about 1e-6 of the peak;
+             without it they differ by 6.5-26%. overwrite=False gives the method as described.
+In the original scripts all four are present wherever they can apply, so the three configurations differ
 only in what the experiments themselves differ in (tiling, colour, window).
 Search (Exps 2, 3): winner-take-all on the min-max-normalised map, no forced centre, permanent inhibition
 of a win x win window (x-win/2+1 .. x+win/2) clipped to the 1024x1280 ground truth, target found when
@@ -35,21 +43,24 @@ torch.set_grad_enabled(False)
 
 L_ARR, L_ND, L_W = "IVSNtopdown_30_31_array.lua", "IVSNtopdown_30_31_naturaldesign.lua", "IVSNtopdown_30_31_waldo.lua"
 CONFIG = {
-    1: dict(tile_rows=None, pad=1, torch7=True, tile_jpeg=None, colour=False, win=None,
+    1: dict(tile_rows=None, pad=1, torch7=True, tile_jpeg=None, colour=False, win=None, overwrite=True,
             evidence={"tile_jpeg": "absent: no tiles are written; " + L_ARR + ":76 image.load of the array JPEG",
                       "tile_rows": "absent: no Preprocess script; " + L_ARR + ":78 scales the whole array to 224",
                       "pad": L_ARR + ":50 nn.SpatialConvolution(NumTemplates,1,ConvSize,ConvSize,1,1,1,1)",
-                      "torch7": L_ARR + ":78, :83 image.scale(stimuli|target, ...); map imresize, visAttentionMap_array.m:8"}),
-    2: dict(tile_rows=ROWS, pad=1, torch7=True, tile_jpeg=75, colour=False, win=200,
+                      "torch7": L_ARR + ":78, :83 image.scale(stimuli|target, ...); map imresize, visAttentionMap_array.m:8",
+                      "overwrite": L_ARR + ":36-43 both models from cmodel:get(i); :91 stimuli forward, :94 target forward, :107 MMconv on output_stimuli"}),
+    2: dict(tile_rows=ROWS, pad=1, torch7=True, tile_jpeg=75, colour=False, win=200, overwrite=True,
             evidence={"tile_jpeg": "PreprocessNaturalDesign.m:15 imwrite(block_struct.data, ....jpg), default Quality 75",
                       "tile_rows": "PreprocessNaturalDesign.m:13 imresize(img, [1028 1280]); :16 blockproc 224",
                       "pad": L_ND + ":55 nn.SpatialConvolution(NumTemplates,1,ConvSize,ConvSize,1,1,1,1)",
-                      "torch7": L_ND + ":83, :95 image.scale(target|stimuli, ...); map imresize, visAttentionMap_naturaldesign.m:61"}),
-    3: dict(tile_rows=ROWS, pad=1, torch7=True, tile_jpeg=75, colour=True, win=100,
+                      "torch7": L_ND + ":83, :95 image.scale(target|stimuli, ...); map imresize, visAttentionMap_naturaldesign.m:61",
+                      "overwrite": L_ND + ":37-47 both models from cmodel:get(i); :105 stimuli forward, :106 target forward, :110 MMconv on output_stimuli"}),
+    3: dict(tile_rows=ROWS, pad=1, torch7=True, tile_jpeg=75, colour=True, win=100, overwrite=True,
             evidence={"tile_jpeg": "PreprocessWaldoImage.m:15 imwrite(block_struct.data, ....jpg), default Quality 75",
                       "tile_rows": "PreprocessWaldoImage.m:13 imresize(img, [1028 1280]); :16 blockproc 224",
                       "pad": L_W + ":55 nn.SpatialConvolution(NumTemplates,1,ConvSize,ConvSize,1,1,1,1)",
-                      "torch7": L_W + ":83, :94 image.scale(target|stimuli, ...); map imresize, visAttentionMap_waldo.m:61"}),
+                      "torch7": L_W + ":83, :94 image.scale(target|stimuli, ...); map imresize, visAttentionMap_waldo.m:61",
+                      "overwrite": L_W + ":37-47 both models from cmodel:get(i); :104 stimuli forward, :105 target forward, :109 MMconv on output_stimuli"}),
 }
 
 
@@ -159,12 +170,18 @@ def attention_map(net, exp, stim_path, target_path, size=None, **override):
     each tile map resized to its tile; returns a tile_rows x 1280 map."""
     cfg = {**CONFIG[exp], **override}
     sn, tn, to_t = net
-    t = tn(to_t(_scale(load(target_path, cfg["colour"]), (TGT, TGT), cfg)).unsqueeze(0))
+    tin = to_t(_scale(load(target_path, cfg["colour"]), (TGT, TGT), cfg)).unsqueeze(0)
+    t = tn(tin)
     assert t.shape == (1, 512, 1, 1)
+    t5 = sn(tin).reshape(-1) if cfg["overwrite"] else None      # the target's relu5_3, 512x2x2
     n = 14 + 2 * cfg["pad"]
 
     def one(im):
-        a = F.conv2d(sn(to_t(_scale(im, (TILE, TILE), cfg)).unsqueeze(0)), t, padding=cfg["pad"])
+        s = sn(to_t(_scale(im, (TILE, TILE), cfg)).unsqueeze(0))
+        if t5 is not None:                                          # the Lua's shared-buffer overwrite
+            s = s.clone()
+            s.view(-1)[:t5.numel()] = t5
+        a = F.conv2d(s, t, padding=cfg["pad"])
         assert a.shape == (1, 1, n, n)
         return a[0, 0].numpy()
 

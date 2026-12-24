@@ -17,12 +17,48 @@ Selected panels of Figures 3, 4 and 5 are reproduced from the distributed data a
 
 | Figure | Experiment | Status |
 |---|---|---|
-| 3a, 3b, 3c, 3e | 1 — object arrays | Replicated; IVSN within 0.007 of the published curve |
+| 3a, 3b, 3c, 3e | 1 — object arrays | Replicated; IVSN within 0.007 of the published curve, with or without the overwrite (see below) |
 | 3d, 4d, 5d | 1, 2, 3 — first-fixation latency | Replicated |
 | 4a, 4b, 4c | 2 — natural images | Replicated on the paper's example (image 44); IVSN finds the target in 3 fixations, as published |
-| 4e | 2 — natural images | Replicated; humans within 0.009 and IVSN within 0.044 of the published curves (all 30 fixations) |
-| 5a, 5b, 5c | 3 — Waldo | Paper's example image (`cropped_2_5`); IVSN finds Waldo in 8 fixations, published 9 (see Per-image instability) |
-| 5e | 3 — Waldo | Humans replicated; IVSN within 0.102 of the published curve |
+| 4e | 2 — natural images | Replicated; humans within 0.009, IVSN within 0.026 with the original code's overwrite (0.044 without) |
+| 5a, 5b, 5c | 3 — Waldo | Paper's example image (`cropped_2_5`); IVSN finds Waldo in 9 fixations with the overwrite, as published (8 without) |
+| 5e | 3 — Waldo | Humans replicated; IVSN within 0.026 with the overwrite (0.102 without) |
+
+### Two sets of IVSN results: the original code, and the method as described
+
+The authors' Lua scripts contain a side effect that the Methods do not describe:
+- They build the search and target networks from the same layer objects (`cmodel:get(i)`; `IVSNtopdown_30_31_array.lua:36-43`, `…naturaldesign.lua:37-47`, `…waldo.lua:37-47`), and loadcaffe's ReLUs run in place.
+- Each script forwards the search image first and the target second (`…array.lua:91, 94`; `…naturaldesign.lua:105, 106`; `…waldo.lua:104, 105`).
+- The target pass resizes the shared conv5_3 output buffer to 512×2×2 without reallocating it. So when the 1×1 convolution runs, the first 2,048 values of the search image's features (channels 0-10) are the target's features.
+
+**This is verified against the authors' own outputs.** They distribute 62 raw network maps:
+- the 30 tiles of natural-design image 4 (`choppednaturaldesign/*_layertopdown.mat`);
+- the 30 tiles of Waldo `cropped_2_1` (`choppedwaldo/`);
+- arrays 1 and 2 of Experiment 1 (`results/result_30_31_{1,2}.mat`).
+
+With the overwrite emulated, `ivsn_pipeline.py` reproduces all 62 to about 1e-6 of the peak. Without it, they differ by 6.5-26%. From the authors' sample inputs, the stitched maps and fixation sequences of both examples then match `visAttentionMap_*.m` exactly. The same check confirmed that every other step is exact: the Torch7 resize, the anisotropic scaling of partial edge tiles, the bicubic map resize, the 1028-row stitched map, and the single global normalisation.
+
+`ivsn_pipeline.CONFIG` has `overwrite=True` for all three experiments; `overwrite=False` turns it off. Both sets of results are kept:
+- **With the overwrite** (`*_origcode_overwrite.pkl`, `*_origcode_jpeg_overwrite.pkl`) is the faithful reproduction of the published figures.
+- **Without it** (`*_origcode.pkl`, `*_origcode_jpeg.pkl`) is what the method described in the Methods actually does.
+
+| | Without overwrite (method as described) | With overwrite (original code) | Published |
+|---|---|---|---|
+| 3e max \|diff\| (fixation) | 0.007 (2) | 0.007 (3) | |
+| 3e mean fixations | 2.78 ± 1.71 | 2.80 ± 1.71 | |
+| 4e max \|diff\| (fixation) | 0.044 (7) | **0.026** (6) | |
+| 4e mean fixations | 8.05 ± 7.52 | **8.31 ± 7.59** | 8.3 ± 7.5 |
+| 4b, fixations on image 44 | 3 | 3 | 3 |
+| 5e max \|diff\| (fixation) | 0.102 (29) | **0.026** (32) | |
+| 5e mean fixations (found within 80) | 31.10 ± 21.92 | **29.06 ± 21.67** | 29.0 ± 21.6 |
+| 5e found within 80 | 0.776 | 0.761 | 0.762 |
+| 5a, fixations on `cropped_2_5` | 8 | **9** | 9 |
+
+- **Experiment 1 barely moves.** The overwrite changes the target's rank on 24 of 300 arrays, and the curve moves by at most 0.01.
+- **Experiments 2 and 3 improve substantially.** The fixation count changes on 104 of 240 natural-design images and 57 of 67 Waldo images. Both curves come within 0.026 of the published ones, and the mean fixations match the published values to within 0.1.
+- **Figure 5a's example now takes 9 fixations, as published.**
+
+Most of the Experiment 3 gap reported earlier (0.102) was therefore this side effect, not the configuration. The figures and notebooks below still show the run without the overwrite until they are switched.
 
 ### Figure 3e — cumulative search performance
 
@@ -240,6 +276,7 @@ All three experiments use `codes/ivsn_pipeline.py`, configured per experiment (`
 | Tiles written to JPEG (quality 75) and read back | absent: no tiles | `PreprocessNaturalDesign.m:15` | `PreprocessWaldoImage.m:15` |
 | Input colour | grey | grey | colour |
 | Inhibition window | slots | 200 px | 100 px |
+| Shared-buffer overwrite (on by default; `overwrite=False` for the method as described) | `…array.lua:36-43, 91, 94` | `…naturaldesign.lua:37-47, 105, 106` | `…waldo.lua:37-47, 104, 105` |
 
 All use the authors' Caffe VGG16 weights with the original Lua preprocessing. Torch7's default `bilinear` scaling area-averages when shrinking and interpolates (corner-aligned) when enlarging, in floating point. Experiment 1's pathways:
 
