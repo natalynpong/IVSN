@@ -11,12 +11,18 @@ The three details checked in each original script (CONFIG holds the file:line ev
   torch7     Torch7 image.scale (default 'bilinear', image.c Main_scaleLinear_rowcol): separable;
              enlarging = corner-aligned linear interpolation, shrinking = area average (box filter);
              on 'double' tensors with no rounding. Map resizing: MATLAB imresize default (bicubic).
+  tile_jpeg  each tile is written to JPEG and read back by the Lua (Preprocess*.m:15 imwrite(..., '.jpg'),
+             MATLAB's default Quality 75). PIL at quality 75 reproduces the authors' own tiles in
+             choppednaturaldesign/ and choppedwaldo/ (same tables, grey / 4:2:0 colour; mean |diff| <= 0.02).
+             Exp 1 writes no tiles: its Lua reads the array JPEG directly.
 In the original scripts all three are present wherever they can apply, so the three configurations differ
 only in what the experiments themselves differ in (tiling, colour, window).
 Search (Exps 2, 3): winner-take-all on the min-max-normalised map, no forced centre, permanent inhibition
 of a win x win window (x-win/2+1 .. x+win/2) clipped to the 1024x1280 ground truth, target found when
 that window overlaps the target box (visAttentionMap_*.m; Methods: bounding box).
 """
+import io
+
 import numpy as np
 import torch
 import torch.nn.functional as F
@@ -29,16 +35,19 @@ torch.set_grad_enabled(False)
 
 L_ARR, L_ND, L_W = "IVSNtopdown_30_31_array.lua", "IVSNtopdown_30_31_naturaldesign.lua", "IVSNtopdown_30_31_waldo.lua"
 CONFIG = {
-    1: dict(tile_rows=None, pad=1, torch7=True, colour=False, win=None,
-            evidence={"tile_rows": "absent: no Preprocess script; " + L_ARR + ":78 scales the whole array to 224",
+    1: dict(tile_rows=None, pad=1, torch7=True, tile_jpeg=None, colour=False, win=None,
+            evidence={"tile_jpeg": "absent: no tiles are written; " + L_ARR + ":76 image.load of the array JPEG",
+                      "tile_rows": "absent: no Preprocess script; " + L_ARR + ":78 scales the whole array to 224",
                       "pad": L_ARR + ":50 nn.SpatialConvolution(NumTemplates,1,ConvSize,ConvSize,1,1,1,1)",
                       "torch7": L_ARR + ":78, :83 image.scale(stimuli|target, ...); map imresize, visAttentionMap_array.m:8"}),
-    2: dict(tile_rows=ROWS, pad=1, torch7=True, colour=False, win=200,
-            evidence={"tile_rows": "PreprocessNaturalDesign.m:13 imresize(img, [1028 1280]); :16 blockproc 224",
+    2: dict(tile_rows=ROWS, pad=1, torch7=True, tile_jpeg=75, colour=False, win=200,
+            evidence={"tile_jpeg": "PreprocessNaturalDesign.m:15 imwrite(block_struct.data, ....jpg), default Quality 75",
+                      "tile_rows": "PreprocessNaturalDesign.m:13 imresize(img, [1028 1280]); :16 blockproc 224",
                       "pad": L_ND + ":55 nn.SpatialConvolution(NumTemplates,1,ConvSize,ConvSize,1,1,1,1)",
                       "torch7": L_ND + ":83, :95 image.scale(target|stimuli, ...); map imresize, visAttentionMap_naturaldesign.m:61"}),
-    3: dict(tile_rows=ROWS, pad=1, torch7=True, colour=True, win=100,
-            evidence={"tile_rows": "PreprocessWaldoImage.m:13 imresize(img, [1028 1280]); :16 blockproc 224",
+    3: dict(tile_rows=ROWS, pad=1, torch7=True, tile_jpeg=75, colour=True, win=100,
+            evidence={"tile_jpeg": "PreprocessWaldoImage.m:15 imwrite(block_struct.data, ....jpg), default Quality 75",
+                      "tile_rows": "PreprocessWaldoImage.m:13 imresize(img, [1028 1280]); :16 blockproc 224",
                       "pad": L_W + ":55 nn.SpatialConvolution(NumTemplates,1,ConvSize,ConvSize,1,1,1,1)",
                       "torch7": L_W + ":83, :94 image.scale(target|stimuli, ...); map imresize, visAttentionMap_waldo.m:61"}),
 }
@@ -136,12 +145,19 @@ def _map_resize(a, size, cfg):
                          align_corners=False)[0, 0].numpy()
 
 
-def attention_map(net, exp, stim_path, target_path, size=None):
+def _jpeg(tile, quality, colour):
+    """JPEG write and read back, as imwrite (grey tiles stay single-channel) and the Lua image.load."""
+    b = io.BytesIO()
+    tile.convert("RGB" if colour else "L").save(b, "JPEG", quality=quality)
+    return Image.open(io.BytesIO(b.getvalue())).convert("RGB" if colour else "L").convert("RGB")
+
+
+def attention_map(net, exp, stim_path, target_path, size=None, **override):
     """IVSN attention map for one search image, configured by CONFIG[exp].
     Untiled (Exp 1): whole image to 224, map resized to `size` (w, h).
     Tiled (Exps 2, 3): image resized to tile_rows x 1280, blockproc-224 tiles each scaled to 224,
     each tile map resized to its tile; returns a tile_rows x 1280 map."""
-    cfg = CONFIG[exp]
+    cfg = {**CONFIG[exp], **override}
     sn, tn, to_t = net
     t = tn(to_t(_scale(load(target_path, cfg["colour"]), (TGT, TGT), cfg)).unsqueeze(0))
     assert t.shape == (1, 512, 1, 1)
@@ -161,6 +177,8 @@ def attention_map(net, exp, stim_path, target_path, size=None):
     for y in range(0, rows, TILE):
         for x in range(0, W, TILE):
             tile = img.crop((x, y, min(x + TILE, W), min(y + TILE, rows)))
+            if cfg["tile_jpeg"]:
+                tile = _jpeg(tile, cfg["tile_jpeg"], cfg["colour"])
             out[y:y + tile.size[1], x:x + tile.size[0]] = _map_resize(one(tile), tile.size, cfg)
     return out
 
@@ -190,14 +208,14 @@ def search(amap, box, win, keep=80, maxfix=999):
 
 
 # ---------------- the three experiments ----------------
-def exp1(net=None):
+def exp1(net=None, **override):
     """Experiment 1: {"rank": [300 target ranks], "order": [300 slot orders, highest peak first]}.
     Slots ranked by peak attention in their boxes, as in exp1_arrays.ipynb."""
     net = net or nets()
     slots = RC.target_slots()
     rank, order = [], []
     for n in range(300):
-        a = attention_map(net, 1, f"{RC.ARR}stimuli/array_{n+1}.jpg", f"{RC.ARR}target/target_{n+1}.jpg", (RC.IMG_W, RC.IMG_H))
+        a = attention_map(net, 1, f"{RC.ARR}stimuli/array_{n+1}.jpg", f"{RC.ARR}target/target_{n+1}.jpg", (RC.IMG_W, RC.IMG_H), **override)
         peak = {k: a[y0:y1 + 1, x0:x1 + 1].max() for k, (x0, y0, x1, y1) in RC.BOXES.items()}
         o = sorted(peak, key=peak.get, reverse=True)
         order.append(o)
@@ -208,25 +226,25 @@ def exp1(net=None):
 ND = "dataset/naturaldesign/"
 
 
-def exp2_map(net, n):
-    return attention_map(net, 2, f"{ND}stimuli/img{n:03}.jpg", f"{ND}target/t{n:03}.jpg")
+def exp2_map(net, n, **override):
+    return attention_map(net, 2, f"{ND}stimuli/img{n:03}.jpg", f"{ND}target/t{n:03}.jpg", **override)
 
 
-def exp2(net=None):
+def exp2(net=None, **override):
     """Experiment 2: ([240 fixation counts], {image: first 30 fixations}), 200 px window."""
     net = net or nets()
     res, paths = [], {}
     for n in range(1, 241):
-        k, p = search(exp2_map(net, n), gt_box(f"{ND}gt/gt{n}.jpg"), win=CONFIG[2]["win"], keep=30)
+        k, p = search(exp2_map(net, n, **override), gt_box(f"{ND}gt/gt{n}.jpg"), win=CONFIG[2]["win"], keep=30)
         res.append(k)
         paths[n] = p
     return res, paths
 
 
-def exp3_map(net, name):
+def exp3_map(net, name, **override):
     """Waldo map with the instruction panel (if any) set to the map's minimum (Methods: discarded)."""
     import exp3_waldo as X
-    a = attention_map(net, 3, X.WD + "stimuli/" + name, X.WD + "target/waldo.JPG")
+    a = attention_map(net, 3, X.WD + "stimuli/" + name, X.WD + "target/waldo.JPG", **override)
     m = X.panel(name)
     if m is not None:
         mm = np.zeros(a.shape, bool)
@@ -235,11 +253,11 @@ def exp3_map(net, name):
     return a
 
 
-def exp3(net=None):
+def exp3(net=None, **override):
     """Experiment 3: ({image: fixation count}, {image: first 80 fixations}), 100 px window."""
     import exp3_waldo as X
     net = net or nets()
     res, paths = {}, {}
     for name in X.NAMES:
-        res[name], paths[name] = search(exp3_map(net, name), gt_box(X.WD + "gt/gt" + name[7:]), win=CONFIG[3]["win"], keep=80)
+        res[name], paths[name] = search(exp3_map(net, name, **override), gt_box(X.WD + "gt/gt" + name[7:]), win=CONFIG[3]["win"], keep=80)
     return res, paths
