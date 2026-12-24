@@ -2,10 +2,13 @@ results/*
 !results/NaturalDesign/
 results/NaturalDesign/*
 !results/NaturalDesign/IVSN_res_myrun.pkl
+!results/NaturalDesign/IVSN_res_paperconfig*.pkl
+!results/NaturalDesign/IVSN_scanpath_paperconfig*.pkl
 !results/NaturalDesign/*.png
 !results/Array/
 results/Array/*
 !results/Array/*.png
+!results/Array/IVSN_rank_caffe.pkl
 !results/Waldo/
 results/Waldo/*
 !results/Waldo/*.png

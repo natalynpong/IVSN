@@ -69,26 +69,36 @@ def exp1(kind):
 
 
 # ---------------- Experiment 2 ----------------
-def exp2(kind):
-    sn, tn, to_t = build(kind)
+def attention(nets, n):
+    """Concatenated 1024x1280 attention map for natural-design image n: 30 segments of 224, as P.attention."""
+    sn, tn, to_t = nets
     H, W, T = P.H, P.W, P.TILE
     boxes = [(y, x, min(y + T, H), min(x + T, W)) for y in range(0, H, T) for x in range(0, W, T)]
+    img = gray(f"{P.ND}stimuli/img{n:03}.jpg")
+    t = tn(to_t(gray(f"{P.ND}target/t{n:03}.jpg", P.TGT)).unsqueeze(0))
+    batch = torch.stack([to_t(img.crop((x0, y0, x1, y1)).resize((T, T), Image.BILINEAR)) for y0, x0, y1, x1 in boxes])
+    a = F.conv2d(sn(batch), t)
+    amap = np.zeros((H, W), np.float32)
+    for k, (y0, x0, y1, x1) in enumerate(boxes):
+        amap[y0:y1, x0:x1] = F.interpolate(a[k:k + 1], size=(y1 - y0, x1 - x0), mode="bilinear",
+                                           align_corners=False)[0, 0].numpy()
+    return amap
+
+
+def exp2(kind):
+    """Fixations to find ({variant: [240 counts]}) and first 30 fixations ({variant: {image: [(x, y)]}})."""
+    nets = build(kind)
     res = {"centre": [], "nocentre": []}
+    paths = {"centre": {}, "nocentre": {}}
     for n in range(1, 241):
-        img = gray(f"{P.ND}stimuli/img{n:03}.jpg")
-        t = tn(to_t(gray(f"{P.ND}target/t{n:03}.jpg", P.TGT)).unsqueeze(0))
-        batch = torch.stack([to_t(img.crop((x0, y0, x1, y1)).resize((T, T), Image.BILINEAR)) for y0, x0, y1, x1 in boxes])
-        a = F.conv2d(sn(batch), t)
-        amap = np.zeros((H, W), np.float32)
-        for k, (y0, x0, y1, x1) in enumerate(boxes):
-            amap[y0:y1, x0:x1] = F.interpolate(a[k:k + 1], size=(y1 - y0, x1 - x0), mode="bilinear",
-                                               align_corners=False)[0, 0].numpy()
-        b = P.bbox(n)
+        amap, b = attention(nets, n), P.bbox(n)
         for v in res:
-            res[v].append(P.search(amap, b, centre=(v == "centre"))[0])
+            k, p = P.search(amap, b, centre=(v == "centre"))
+            res[v].append(k)
+            paths[v][n] = p
         if n % 60 == 0:
             print(f"  exp2 {kind}: {n}/240", flush=True)
-    return res
+    return res, paths
 
 
 def save(obj, path):
@@ -97,14 +107,27 @@ def save(obj, path):
         pickle.dump(obj, fh)
 
 
+def save_or_verify(obj, path):
+    """Write a new result file; if it exists, check the rerun reproduces it exactly and leave it unchanged."""
+    if os.path.exists(path):
+        with open(path, "rb") as fh:
+            old = pickle.load(fh)
+        assert old == obj, f"rerun differs from the saved {path}; not overwritten"
+        print(f"  verified {path}")
+    else:
+        save(obj, path)
+        print(f"  saved {path}")
+
+
 if __name__ == "__main__":
+    # Existing result files are verified against the rerun, never overwritten.
     for kind in ("torchvision", "caffe"):
         rank, accu = exp1(kind)
         print(f"EXP1 {kind:11s} curve {np.round(accu, 3)}  max|diff| {np.abs(accu - paper_m).max():.3f}"
               f"  mean fix {rank.mean():.2f} ± {rank.std(ddof=1):.2f}", flush=True)
         if kind == "caffe":
-            save(rank.tolist(), "../results/Array/IVSN_rank_caffe.pkl")
-    res = exp2("caffe")
-    save(res["centre"], "../results/NaturalDesign/IVSN_res_paperconfig_caffe.pkl")
-    save(res["nocentre"], "../results/NaturalDesign/IVSN_res_paperconfig_caffe_nocentre.pkl")
-    print("saved")
+            save_or_verify(rank.tolist(), "../results/Array/IVSN_rank_caffe.pkl")
+    res, paths = exp2("caffe")
+    for v, suffix in (("centre", ""), ("nocentre", "_nocentre")):
+        save_or_verify(res[v], f"../results/NaturalDesign/IVSN_res_paperconfig_caffe{suffix}.pkl")
+        save_or_verify(paths[v], f"../results/NaturalDesign/IVSN_scanpath_paperconfig_caffe{suffix}.pkl")
