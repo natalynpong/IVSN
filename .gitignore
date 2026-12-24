@@ -7,6 +7,7 @@ results/NaturalDesign/*
 !results/NaturalDesign/IVSN_*_pipeline.pkl
 !results/NaturalDesign/IVSN_*_origcode.pkl
 !results/NaturalDesign/IVSN_*_origcode_jpeg.pkl
+!results/NaturalDesign/IVSN_*_origcode_jpeg_overwrite.pkl
 !results/NaturalDesign/*.png
 !results/Array/
 results/Array/*
@@ -14,6 +15,7 @@ results/Array/*
 !results/Array/IVSN_rank_caffe.pkl
 !results/Array/IVSN_rank_pipeline.pkl
 !results/Array/IVSN_rank_origcode.pkl
+!results/Array/IVSN_rank_origcode_overwrite.pkl
 !results/Waldo/
 results/Waldo/*
 !results/Waldo/*.png
