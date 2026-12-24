@@ -75,8 +75,12 @@ def bbox(n):
     return x0, y0, x0 + w, y0 + h
 
 
-def search(amap, box, centre):
-    """Number of fixations to find the target (1-based) and the first 30 fixations."""
+def search(amap, box, centre, win=WIN, keep=30):
+    """Number of fixations to find the target (1-based) and the first `keep` fixations.
+
+    win: inhibition and oracle window in px (Experiment 2: 200; Experiment 3 passes 100).
+    """
+    WIN = win
     sal = amap - amap.min()            # non-negative, so an inhibited (zeroed) window is never re-chosen first
     sal = sal / max(sal.max(), 1e-12) + 1e-6
     tx0, ty0, tx1, ty1 = box
@@ -87,13 +91,13 @@ def search(amap, box, centre):
         else:
             y, x = np.unravel_index(sal.argmax(), sal.shape)
         path.append((int(x), int(y)))
-        # 200 px window: x-99 .. x+100, as in visAttentionMap_naturaldesign.m
+        # window x-WIN/2+1 .. x+WIN/2 (200 px: x-99 .. x+100), as in visAttentionMap_naturaldesign.m
         wx0, wx1 = max(x - WIN // 2 + 1, 0), min(x + WIN // 2, W - 1)
         wy0, wy1 = max(y - WIN // 2 + 1, 0), min(y + WIN // 2, H - 1)
         if not (wx1 < tx0 or wx0 > tx1 or wy1 < ty0 or wy0 > ty1):
-            return k, path[:30]
+            return k, path[:keep]
         sal[wy0:wy1 + 1, wx0:wx1 + 1] = 0
-    return MAXFIX, path[:30]
+    return MAXFIX, path[:keep]
 
 
 if __name__ == "__main__":

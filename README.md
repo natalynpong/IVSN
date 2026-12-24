@@ -21,6 +21,8 @@ Selected panels of Figures 3, 4 and 5 are reproduced from the distributed data a
 | 3d, 4d, 5d | 1, 2, 3 — first-fixation latency | Replicated |
 | 4a, 4b, 4c | 2 — natural images | Replicated on the paper's example (image 44); IVSN finds the target in 3 fixations, as published |
 | 4e | 2 — natural images | Replicated, paper's configuration (Caffe weights, no forced centre) |
+| 5a, 5b, 5c | 3 — Waldo | Paper's example image (`cropped_2_5`); IVSN finds Waldo in 11 fixations, published 9 |
+| 5e | 3 — Waldo | Humans replicated; IVSN within 0.073 of the published curve |
 
 ### Figure 3e — cumulative search performance
 
@@ -46,6 +48,18 @@ Mean fixations to target: humans 2.61 ± 0.20 (published 2.60 ± 0.22), IVSN 2.8
 | Chance (published, digitised) | 0.070 | 0.134 | 0.193 | 0.304 | 0.526 | 0.789 | 0.919 |
 
 Maximum difference from the published curves: humans 0.012, IVSN 0.028. Mean fixations to target, IVSN: 8.02 ± 7.38 (published 8.3 ± 7.5). Humans are the 15 `_oracle` files over all 480 trials, using the authors' plotting line. IVSN is the headline run in `exp2_naturaldesign_ivsn.ipynb`. Chance is the dashed curve the paper plots in Figure 4e, read off the figure (`fig4e_digitised.py`). It is not simulated.
+
+### Figure 5e — cumulative search performance
+
+| Fixation | 1 | 2 | 5 | 10 | 20 | 40 | 60 | 80 |
+|---|---|---|---|---|---|---|---|---|
+| Humans (here) | 0.022 | 0.063 | 0.161 | 0.269 | 0.434 | 0.625 | 0.707 | 0.724 |
+| Published | 0.021 | 0.063 | 0.159 | 0.264 | 0.436 | 0.626 | 0.712 | 0.732 |
+| IVSN (here) | 0.030 | 0.075 | 0.119 | 0.209 | 0.328 | 0.507 | 0.672 | 0.776 |
+| Published | 0.016 | 0.042 | 0.124 | 0.170 | 0.307 | 0.580 | 0.659 | 0.762 |
+| Chance (published, digitised) | 0.021 | 0.021 | 0.050 | 0.091 | 0.241 | 0.411 | 0.580 | 0.680 |
+
+Maximum difference from the published curves: humans 0.011, IVSN 0.073. Humans are the 15 `_oracle` files over all 134 trials, with the centre column dropped, as for Figure 4e. IVSN uses a 100 px inhibition window (Methods) and follows the original code's tiling, padding and resampling. The published curves were read from the vector graphics of the paper PDF (`fig5e_digitised.py`).
 
 ### Figures 3d, 4d, 5d — first-fixation reaction time
 
@@ -73,6 +87,11 @@ codes/
   caffe_vgg.py                     Loads the authors' Caffe VGG16 weights.
   compare_4e.py                    Experiment 2 runs against the published Figure 4e.
   fig4e_digitised.py               Curves read off the published Figure 4e.
+  exp3_waldo.ipynb                 Figures 5a, 5b, 5c, 5e. Loads saved results.
+  exp3_waldo.py                    Experiment 3 IVSN run (Caffe weights).
+  fig5e_digitised.py               Curves read off the published Figure 5e.
+  digitise_fig5e.py                Reads Figure 5e from the paper PDF (needs PyMuPDF).
+  scanpath_plot.py                 Scanpath drawing for the Figure 5 panels.
   digitise_fig4e_chance.py         Reads the Figure 4e chance curve off the figure.
   IVSN_natural.ipynb               Upstream Experiment 2 notebook.
   IVSN_COCO.ipynb                  Upstream COCO notebook.
@@ -104,7 +123,7 @@ Tested with Python 3.12.14 and PyTorch 2.14.0 on Apple Silicon. Experiment 1 run
 
 ### Run
 
-Run `codes/exp1_arrays.ipynb` for Figures 3a, 3b and 3e. Run `codes/first_fixation_rt.ipynb` for Figures 3d, 4d and 5d. Run `codes/exp2_naturaldesign_ivsn.ipynb` for Figures 4a, 4b, 4c and the IVSN Figure 4e curve. It loads the committed IVSN outputs, or reruns IVSN if they are missing; the headline needs the Caffe weights. Run `codes/exp2_naturaldesign.ipynb` for the human Figure 4e curve; it loads the committed lab-notebook run `IVSN_res_myrun.pkl`, which upstream `codes/IVSN_natural.ipynb` produced. Notebooks change into `codes/` if not already there, so they run from either the repository root or `codes/`.
+Run `codes/exp1_arrays.ipynb` for Figures 3a, 3b and 3e. Run `codes/first_fixation_rt.ipynb` for Figures 3d, 4d and 5d. Run `codes/exp2_naturaldesign_ivsn.ipynb` for Figures 4a, 4b, 4c and the IVSN Figure 4e curve. It loads the committed IVSN outputs, or reruns IVSN if they are missing; the headline needs the Caffe weights. Run `codes/exp3_waldo.ipynb` for Figures 5a, 5b, 5c and 5e. Run `codes/exp2_naturaldesign.ipynb` for the human Figure 4e curve; it loads the committed lab-notebook run `IVSN_res_myrun.pkl`, which upstream `codes/IVSN_natural.ipynb` produced. Notebooks change into `codes/` if not already there, so they run from either the repository root or `codes/`.
 
 ## Model configuration
 
