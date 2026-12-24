@@ -64,6 +64,15 @@ Under the finer measurement the ranking of the original-code runs is unchanged: 
 
 Maximum difference from the published curves: humans 0.011, IVSN 0.102. On the paper's example (`cropped_2_5`, Figure 5a) IVSN finds Waldo in 8 fixations; the paper says 9 (see Per-image instability). Humans are the 15 `_oracle` files over all 134 trials, with the centre column dropped, as for Figure 4e. IVSN uses a 100 px inhibition window (Methods). The published curves were read from the vector graphics of the paper PDF (`fig5e_digitised.py`).
 
+### Supplementary Figure 12C-D — humans with and without the oracle
+
+| Panel | Humans (oracle) | Humans without oracle |
+|---|---|---|
+| S12C, Experiment 2 | 0.009 | 0.011 (24 of 30 fixations readable) |
+| S12D, Experiment 3 | 0.011 | 0.011 (77 of 80 readable) |
+
+Max |diff| from the published curves. The curve without the oracle is the plain (non-`_oracle`) files over all trials, centre column dropped. The next-best candidate is 0.041 for Experiment 2 and 0.043 for Experiment 3; click-based definitions are 0.062 or worse. The thick curves are those of Figures 4e and 5e. S12 is a raster image in the supplementary PDF, so the thin curves are a pixel reading. Reading the thick curve the same way recovers its vector values within 0.007. See `figS12_oracle.ipynb`; the figures are `results/NaturalDesign/figS12c_oracle.png` and `results/Waldo/figS12d_oracle.png`.
+
 ### Superseded model numbers
 
 Earlier versions of these results imitated the original code incompletely. **They are superseded, not alternatives**, and are kept here for the record.
@@ -127,6 +136,11 @@ codes/
   fig5e_digitised.py               Curves read off the published Figure 5e.
   digitise_fig5e.py                Reads Figure 5e from the paper PDF (needs PyMuPDF).
   scanpath_plot.py                 Scanpath drawing for the Figure 5 panels.
+  figS12_oracle.ipynb              Supplementary Figure 12C-D (humans with/without oracle).
+  figS12_digitised.py              Thin curves read off the published S12C-D (raster).
+  digitise_figS12.py               Reads S12C-D from the supplementary PDF (needs PyMuPDF).
+  fig6_digitised.py                Published Figure 6 bars (scanpath similarity).
+  digitise_fig6.py                 Reads Figure 6 from the paper PDF (needs PyMuPDF).
   digitise_fig4e_chance.py         Superseded: chance curve from the publisher's PNG.
   IVSN_natural.ipynb               Upstream Experiment 2 notebook.
   IVSN_COCO.ipynb                  Upstream COCO notebook.
@@ -174,6 +188,20 @@ fi
 HOOK
 chmod +x .git/hooks/commit-msg
 ```
+
+## Methodology: configurations chosen by source, not by fit
+
+Each setting in the table below is taken from the paper's Methods or the authors' original scripts, not from whichever version fits the published curves best. The fits cannot separate the candidates, as the Experiment 2 results (Figure 4e, max |diff| from the published IVSN curve) show.
+
+- **The comparison between a forced first fixation at the centre and none changed sign three times:**
+  - with torchvision weights, read at 7 fixations, the forced centre fit better (0.036 against 0.061);
+  - with the authors' Caffe weights, at 7 fixations, no centre fit better (0.028 against 0.035);
+  - with Caffe weights, read at all 30 fixations, the forced centre fit better again (0.047 against 0.050).
+
+  The Caffe margins, 0.007 and 0.003, are the ones that flip. Both are smaller than the 0.013 by which the 7-point reading understated the headline's own error (0.031 against 0.044). They are also smaller than the 0.029 by which one faithful preprocessing step, the tile JPEG round-trip, moves the curve.
+- **The best-fitting run overall is torchvision with a forced centre, at 0.043.** That is 0.001 better than the faithful headline (0.044), although it uses neither the paper's weights nor its centre behaviour: the Methods describe no centre fixation, and `visAttentionMap_naturaldesign.m` takes the first attention maximum as fixation 1.
+
+**Conclusion: these fits cannot adjudicate between configurations, so the Methods and the original code do.** Every setting is chosen by its source, with file and line. A curve that fits worse is reported as it is, as for Figure 5e (0.102, against 0.073 from a superseded run with a resize bug).
 
 ## Model configuration
 
