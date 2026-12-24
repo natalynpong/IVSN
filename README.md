@@ -13,13 +13,14 @@ Work on branch `ivsn-replication`.
 
 ## Scope
 
-Selected panels of Figures 3, 4 and 5 are reproduced from the distributed data and the group's PyTorch implementation. Experiment 1 uses the paper's exact model configuration. Experiment 2 is run as a baseline rather than a faithful replication, for reasons given under Known discrepancies.
+Selected panels of Figures 3, 4 and 5 are reproduced from the distributed data and the group's PyTorch implementation. Experiments 1 and 2 use the paper's model configuration, taken from its Methods and, where the Methods are silent, from the authors' original code. With that configuration, humans and IVSN are counted the same way in Experiment 2: fixation n is the nth fixation after the central start for both. An earlier Experiment 2 run in the PyTorch port's configuration is kept as a comparison (see Known discrepancies).
 
 | Figure | Experiment | Status |
 |---|---|---|
-| 3a, 3b, 3e | 1 — object arrays | Replicated, paper's exact configuration |
+| 3a, 3b, 3c, 3e | 1 — object arrays | Replicated, paper's exact configuration |
 | 3d, 4d, 5d | 1, 2, 3 — first-fixation latency | Replicated |
-| 4e | 2 — natural images | Baseline, not a faithful replication |
+| 4a, 4b, 4c | 2 — natural images | Replicated on the paper's example (image 44); IVSN finds the target in 3 fixations, as published |
+| 4e | 2 — natural images | Replicated, paper's configuration (Caffe weights, no forced centre) |
 
 ### Figure 3e — cumulative search performance
 
@@ -33,6 +34,18 @@ Selected panels of Figures 3, 4 and 5 are reproduced from the distributed data a
 | 6 | 0.933 | 0.93 | 1.000 | 1.00 | 1.000 |
 
 Mean fixations to target: humans 2.61 ± 0.20 (published 2.60 ± 0.22), IVSN 2.80 ± 1.64 (published 2.80 ± 1.71).
+
+### Figure 4e — cumulative search performance
+
+| Fixation | 1 | 2 | 3 | 5 | 10 | 20 | 30 |
+|---|---|---|---|---|---|---|---|
+| Humans (here) | 0.184 | 0.356 | 0.465 | 0.585 | 0.712 | 0.788 | 0.814 |
+| Published | 0.18 | 0.36 | 0.47 | 0.59 | 0.71 | 0.80 | 0.82 |
+| IVSN (here) | 0.146 | 0.200 | 0.283 | 0.454 | 0.754 | 0.950 | 0.975 |
+| Published | 0.127 | 0.207 | 0.298 | 0.447 | 0.727 | 0.922 | 0.973 |
+| Chance (published, digitised) | 0.070 | 0.134 | 0.193 | 0.304 | 0.526 | 0.789 | 0.919 |
+
+Maximum difference from the published curves: humans 0.012, IVSN 0.028. Mean fixations to target, IVSN: 8.02 ± 7.38 (published 8.3 ± 7.5). Humans are the 15 `_oracle` files over all 480 trials, using the authors' plotting line. IVSN is the headline run in `exp2_naturaldesign_ivsn.ipynb`. Chance is the dashed curve the paper plots in Figure 4e, read off the figure (`fig4e_digitised.py`). It is not simulated.
 
 ### Figures 3d, 4d, 5d — first-fixation reaction time
 
@@ -48,17 +61,27 @@ Histogram peak heights are 0.218, 0.283 and 0.281 against roughly 0.21, 0.28 and
 
 ```
 codes/
-  exp1_arrays.ipynb                Figures 3a, 3b, 3e. Self-contained.
+  exp1_arrays.ipynb                Figures 3a, 3b, 3c, 3e. Self-contained apart from
+                                   the optional Caffe-weights side result.
   first_fixation_rt.ipynb          Figures 3d, 4d, 5d. All three experiments.
-  exp2_naturaldesign.ipynb         Experiment 2 analysis. Loads saved results.
+  exp2_naturaldesign_ivsn.ipynb    Figures 4a, 4b, 4c and the IVSN Figure 4e curve,
+                                   paper's configuration. Loads saved results.
+  exp2_naturaldesign.ipynb         Experiment 2 human data and the Figure 4e human
+                                   curve; the lab-notebook IVSN run as a comparison.
+  exp2_paper_config.py             Experiment 2 tiling, search and oracle.
+  run_caffe.py                     Experiment 1 and 2 runs for either weight set.
+  caffe_vgg.py                     Loads the authors' Caffe VGG16 weights.
+  compare_4e.py                    Experiment 2 runs against the published Figure 4e.
+  fig4e_digitised.py               Curves read off the published Figure 4e.
+  digitise_fig4e_chance.py         Reads the Figure 4e chance curve off the figure.
   IVSN_natural.ipynb               Upstream Experiment 2 notebook.
   IVSN_COCO.ipynb                  Upstream COCO notebook.
   utils.py                         Upstream shared helpers.
   naturaldesign/naturaldesign.py   Experiment 2 dataset loader.
   dataset/                         Stimuli and psychophysics. Not versioned.
 results/
-  Array/ NaturalDesign/ Waldo/     Figures. PNGs and IVSN_res_myrun.pkl
-                                   are versioned. Large .pkl files are not.
+  Array/ NaturalDesign/ Waldo/     Figures. PNGs, IVSN_res_myrun.pkl and the IVSN
+                                   outputs below are versioned. Large .pkl files are not.
 ```
 
 The IVSN outputs `results/NaturalDesign/IVSN_res_paperconfig*.pkl`, `results/NaturalDesign/IVSN_scanpath_paperconfig*.pkl` and `results/Array/IVSN_rank_caffe.pkl` are committed because the Caffe variants depend on a 553 MB external weights file (`~/fyp/reference/caffevgg16/VGG_ILSVRC_16_layers.caffemodel`, from the [authors' link](https://drive.google.com/open?id=1AEJse0liaT8uJoLmImqhyJN2y2_6mDsJ)) that a fresh clone will not have.
@@ -81,11 +104,11 @@ Tested with Python 3.12.14 and PyTorch 2.14.0 on Apple Silicon. Experiment 1 run
 
 ### Run
 
-Run `codes/exp1_arrays.ipynb` for Figures 3a, 3b and 3e. Run `codes/first_fixation_rt.ipynb` for Figures 3d, 4d and 5d. Run `codes/IVSN_natural.ipynb` then `codes/exp2_naturaldesign.ipynb` for Experiment 2. Notebooks change into `codes/` if not already there, so they run from either the repository root or `codes/`.
+Run `codes/exp1_arrays.ipynb` for Figures 3a, 3b and 3e. Run `codes/first_fixation_rt.ipynb` for Figures 3d, 4d and 5d. Run `codes/exp2_naturaldesign_ivsn.ipynb` for Figures 4a, 4b, 4c and the IVSN Figure 4e curve. It loads the committed IVSN outputs, or reruns IVSN if they are missing; the headline needs the Caffe weights. Run `codes/exp2_naturaldesign.ipynb` for the human Figure 4e curve; it loads the committed lab-notebook run `IVSN_res_myrun.pkl`, which upstream `codes/IVSN_natural.ipynb` produced. Notebooks change into `codes/` if not already there, so they run from either the repository root or `codes/`.
 
 ## Model configuration
 
-Experiment 1 uses the paper's exact configuration.
+Both experiments use the paper's configuration. Experiment 1:
 
 | Pathway | Input | Layers | Output |
 |---|---|---|---|
@@ -95,6 +118,8 @@ Experiment 1 uses the paper's exact configuration.
 The target's 1×1×512 output has exactly the shape of a `Conv2d(512, 1, kernel_size=1)` weight and is assigned directly as the kernel. The convolution computes, at each of the 196 spatial positions, the inner product between the local scene descriptor and the target descriptor.
 
 `ceil_mode = True` must be set on every `MaxPool2d` before any forward pass. MatConvNet rounds pooling output sizes up, PyTorch rounds down. For a 28×28 target the two diverge at pool3: ceiling gives 28→14→7→4→2→1, floor gives 28→14→7→3→1→0 and PyTorch raises `Calculated output size: (512x0x0)`. The condition is irrelevant at 512/32, where divisions are exact, which is why the upstream natural-design notebook runs without it.
+
+Experiment 2 uses the same two pathways. The 1024×1280 search image is cut into 224×224 tiles, 30 in all. The edge tiles are smaller and are scaled up to 224. Each tile's attention map is upsampled and the maps are stitched back together. This follows the Methods and the original code. Search uses winner-take-all with infinite inhibition of return in a 200 px window. A find is a window that overlaps the target's bounding box. There is no forced first fixation at the centre: the Methods describe none, and the original `visAttentionMap_naturaldesign.m` takes the first attention maximum as fixation 1. The headline uses the authors' Caffe VGG16 weights with the original Lua preprocessing. The torchvision weights are a comparison.
 
 ### Scoring in Experiment 1
 
@@ -132,11 +157,11 @@ Undocumented upstream, and established here.
 
 ## Known discrepancies
 
-**Figure 3e, IVSN, at or below 0.023 at every fixation.** About seven arrays in 300. Most likely input normalisation. Torchvision's ImageNet statistics are used here and the original preprocessing is not documented.
+**Figure 3e, IVSN, at or below 0.023 at every fixation.** About seven arrays in 300. Most likely the weights and input normalisation: torchvision's VGG16 and ImageNet statistics are used here. With the authors' Caffe weights and Lua preprocessing (side result in `exp1_arrays.ipynb`) the maximum difference is 0.013.
 
 **Figure 4d, mean 27 ms low.** The standard deviation matches to 0.2 ms and the distribution peak matches, so the measured quantity is right. A shift with the spread preserved suggests a constant offset or a different trial set. No filter tested moved it by more than 5 ms.
 
-**Experiment 2 is a baseline, not a replication.** The upstream notebook passes the target through `features[:30]` at 32×32, giving a 2×2×512 modulation kernel rather than the paper's 1×1×512 from pool5, and resizes the search image whole to 512×512 rather than tiling at 224×224. The inhibition window of 200 px and the image geometry of 1024×1280 do match.
+**The lab-notebook Experiment 2 run is the PyTorch port's configuration, kept as a comparison.** The upstream notebook passes the target through `features[:30]` at 32×32, giving a 2×2×512 modulation kernel rather than the paper's 1×1×512 from pool5. It also resizes the search image whole to 512×512 rather than tiling at 224×224. It forces IVSN's first fixation to the centre and counts it as fixation 1, while the human centre is fixation 0 and is dropped. That asymmetry is a property of the port, not of the paper. This run fits Figure 4e within 0.060. The paper-configuration rebuild fits within 0.028.
 
 **Experiment 2 human trial selection does not reconcile.** Three defensible definitions over the 15 oracle subjects give 8.56 ± 1.16, 8.84 ± 1.16 and 6.10 ± 0.80 fixations. The paper quotes 6.2 ± 0.7, but its plotted curve appears to correspond to a different selection.
 
