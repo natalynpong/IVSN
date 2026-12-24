@@ -11,11 +11,11 @@ import pickle
 import numpy as np
 
 import exp2_paper_config as P
+import fig4e_digitised as D
 
 assert os.path.exists("utils.py"), "run from codes/"
 R = "../results/NaturalDesign/"
-fx = np.array([1, 2, 3, 5, 10, 20, 30])
-paper = np.array([0.127, 0.207, 0.298, 0.447, 0.727, 0.922, 0.973])
+fx, paper = D.fx, D.ivsn          # digitised Figure 4e IVSN curve (fig4e_digitised.py)
 
 # E: same overlap test as the search, with the window at the centre (x-99..x+100)
 cx, cy, h = P.W // 2, P.H // 2, P.WIN // 2
