@@ -119,11 +119,12 @@ def prep(seq, N_, drop_first=False):
 
 
 # ---------------- data ----------------
-def humans(exp, cut_exp1=False):
+def humans(exp, cut_exp1=False, oracle=False):
     """{subject: {image: (first, second)}} fixation lists (x, y) after the central start, as in the files.
     Experiment 1: slot numbers. Its `_oracle` and plain files are identical (the oracle is only the
     score sheet); cut_exp1=True cuts each trial at the score sheet's find (a reconstruction, not the
-    authors'). Images are keys of the model scanpath dictionaries."""
+    authors'). Experiments 2-3: the plain files, whose sequences run past the find; oracle=True reads
+    the `_oracle` files instead, which end at the find. Images are keys of the model scanpath dictionaries."""
     out = {}
     if exp == 1:
         ARR = RC.ARR
@@ -150,10 +151,12 @@ def humans(exp, cut_exp1=False):
     if exp == 2:
         psy = P.ND + "psy/"
         files = sorted(glob.glob(psy + "ProcessScanpath_naturaldesign/subj*_oracle.mat"))
+        files = files if oracle else [f.replace("_oracle", "") for f in files]
         img = L(psy + "naturaldesign.mat")["MyData"].astype(int)[L(psy + "naturaldesign_seq.mat")["seq"].astype(int) - 1]
     else:
         psy = X.WD + "psy/"
         files = sorted(glob.glob(psy + "ProcessScanpath_waldo/subj*_oracle.mat"))
+        files = files if oracle else [f.replace("_oracle", "") for f in files]
         md = L(psy + "waldo.mat")["MyData"]
         img = np.array([m.targetname for m in md])[L(psy + "waldo_seq.mat")["seq"].astype(int) - 1]
     assert len(files) == 15
@@ -229,7 +232,7 @@ def ivsn_paths(exp):
         return {k: [tuple(map(float, q)) for q in v] for k, v in pickle.load(fh).items()}
 
 
-def bars(exp, bw=None, assign="within", drop_first=False, chance_model="location", reps=100, seed=0, curves=False):
+def bars(exp, bw=None, assign="within", drop_first=False, chance_model="location", reps=100, seed=0, curves=False, chance=True):
     """Per-subject scores (15,) for within-subject, between-subject, IVSN-human and chance-human
     (curves=True: per-subject curves (15, N) instead, before the mean over lengths)."""
     if exp not in _HUMANS:
@@ -251,7 +254,9 @@ def bars(exp, bw=None, assign="within", drop_first=False, chance_model="location
         cen = meanshift(pts, bw)
         lab_h[k] = {s: tuple(prep(letters(p, cen, bw, False, 0), Nx, drop_first) for p in H[s][k]) for s in subj}
         lab_m[k] = prep(letters(model[k], cen, bw, assign == "within", NOMATCH_B), Nx, drop_first)
-        if chance_model == "location":
+        if not chance:
+            lab_c[k] = []
+        elif chance_model == "location":
             cp = chance_paths(exp, k, rng, reps)
             lab_c[k] = [prep(letters(p, cen, bw, assign == "within", NOMATCH_B), Nx, drop_first) for p in cp]
         else:                                    # random ordering of this image's clusters
@@ -272,7 +277,8 @@ def bars(exp, bw=None, assign="within", drop_first=False, chance_model="location
     out["IVSN"] = per(pair_scores(A, B, Nx).reshape(len(subj), len(keys), Nx))
     A = [lab_h[k][s][0] for s in subj for k in keys for _ in range(reps)]
     B = [c for s in subj for k in keys for c in lab_c[k]]
-    out["Chance"] = per(pair_scores(A, B, Nx).reshape(len(subj), -1, Nx))
+    if chance:
+        out["Chance"] = per(pair_scores(A, B, Nx).reshape(len(subj), -1, Nx))
     if curves:
         return out
     with warnings.catch_warnings():
