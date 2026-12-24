@@ -22,3 +22,4 @@ results/Waldo/*
 codes/dataset/
 __pycache__/
 *.pyc
+!results/fig6_scanpath_similarity.png

@@ -73,6 +73,18 @@ Maximum difference from the published curves: humans 0.011, IVSN 0.102. On the p
 
 Max |diff| from the published curves. The curve without the oracle is the plain (non-`_oracle`) files over all trials, centre column dropped. The next-best candidate is 0.041 for Experiment 2 and 0.043 for Experiment 3; click-based definitions are 0.062 or worse. The thick curves are those of Figures 4e and 5e. S12 is a raster image in the supplementary PDF, so the thin curves are a pixel reading. Reading the thick curve the same way recovers its vector values within 0.007. See `figS12_oracle.ipynb`; the figures are `results/NaturalDesign/figS12c_oracle.png` and `results/Waldo/figS12d_oracle.png`.
 
+### Figure 6 — scanpath similarity (four bars; model variants not run)
+
+Supplementary Figure 6 reading: match 1, mismatch 0, gap 0, divided by the longer sequence, first fixation dropped (this reproduces all five Supplementary Figure 6 scores); `_oracle` human scanpaths; per-image mean-shift clusters over all human fixations (Exp 1: the six object locations). No source gives the mean-shift bandwidth, so the bars are computed at 50, 100 and 200 px and the spread is reported.
+
+| | Human within | Human between | IVSN | Chance |
+|---|---|---|---|---|
+| Exp 1, published / here | 0.499 / 0.350 | 0.444 / 0.289 | 0.400 / 0.254 | 0.024 / 0.066 |
+| Exp 2, published / here | 0.403 / 0.136-0.480 | 0.381 / 0.126-0.491 | 0.280 / 0.033-0.394 | 0.006 / 0.013-0.369 |
+| Exp 3, published / here | 0.380 / 0.152-0.419 | 0.337 / 0.111-0.362 | 0.268 / 0.045-0.284 | 0.017 / 0.034-0.279 |
+
+The bandwidth controls every bar. Here IVSN sits near chance (a gap of 0.004-0.10, against 0.25-0.38 published). For chance, the Methods' uniform-location model comes closer than a random ordering of the clusters (Exp 1: 0.066 against 0.218, published 0.024), but neither reproduces the published chance bars, and no single bandwidth reproduces both the human and the chance bars. See `fig6_similarity.ipynb`; the figure is `results/fig6_scanpath_similarity.png`.
+
 ### Superseded model numbers
 
 Earlier versions of these results imitated the original code incompletely. **They are superseded, not alternatives**, and are kept here for the record.
@@ -139,6 +151,8 @@ codes/
   figS12_oracle.ipynb              Supplementary Figure 12C-D (humans with/without oracle).
   figS12_digitised.py              Thin curves read off the published S12C-D (raster).
   digitise_figS12.py               Reads S12C-D from the supplementary PDF (needs PyMuPDF).
+  fig6_similarity.ipynb            Figure 6: within, between, IVSN and chance bars.
+  scanpath_similarity.py           Scanpath similarity score (Supplementary Figure 6 reading).
   fig6_digitised.py                Published Figure 6 bars (scanpath similarity).
   digitise_fig6.py                 Reads Figure 6 from the paper PDF (needs PyMuPDF).
   digitise_fig4e_chance.py         Superseded: chance curve from the publisher's PNG.
