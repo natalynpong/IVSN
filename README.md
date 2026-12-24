@@ -20,9 +20,9 @@ Selected panels of Figures 3, 4 and 5 are reproduced from the distributed data a
 | 3a, 3b, 3c, 3e | 1 — object arrays | Replicated; IVSN within 0.007 of the published curve |
 | 3d, 4d, 5d | 1, 2, 3 — first-fixation latency | Replicated |
 | 4a, 4b, 4c | 2 — natural images | Replicated on the paper's example (image 44); IVSN finds the target in 3 fixations, as published |
-| 4e | 2 — natural images | Replicated; IVSN within 0.035 of the published curve |
-| 5a, 5b, 5c | 3 — Waldo | Paper's example image (`cropped_2_5`); IVSN finds Waldo in 9 fixations, as published |
-| 5e | 3 — Waldo | Humans replicated; IVSN within 0.087 of the published curve |
+| 4e | 2 — natural images | Replicated; IVSN within 0.031 of the published curve |
+| 5a, 5b, 5c | 3 — Waldo | Paper's example image (`cropped_2_5`); IVSN finds Waldo in 8 fixations, published 9 (see Per-image instability) |
+| 5e | 3 — Waldo | Humans replicated; IVSN within 0.102 of the published curve |
 
 ### Figure 3e — cumulative search performance
 
@@ -43,11 +43,11 @@ Mean fixations to target: humans 2.61 ± 0.20 (published 2.60 ± 0.22), IVSN 2.7
 |---|---|---|---|---|---|---|---|
 | Humans (here) | 0.184 | 0.356 | 0.465 | 0.585 | 0.712 | 0.788 | 0.814 |
 | Published | 0.18 | 0.36 | 0.47 | 0.59 | 0.71 | 0.80 | 0.82 |
-| IVSN (here) | 0.121 | 0.225 | 0.333 | 0.479 | 0.758 | 0.929 | 0.975 |
+| IVSN (here) | 0.108 | 0.229 | 0.321 | 0.458 | 0.758 | 0.925 | 0.983 |
 | Published | 0.127 | 0.207 | 0.298 | 0.447 | 0.727 | 0.922 | 0.973 |
 | Chance (published, digitised) | 0.070 | 0.134 | 0.193 | 0.304 | 0.526 | 0.789 | 0.919 |
 
-Maximum difference from the published curves: humans 0.012, IVSN 0.035. Mean fixations to target, IVSN: 7.97 ± 7.60 (published 8.3 ± 7.5). On the paper's example (image 44, Figure 4b) IVSN finds the target in 3 fixations, as published. Humans are the 15 `_oracle` files over all 480 trials, using the authors' plotting line. IVSN is the headline run in `exp2_naturaldesign_ivsn.ipynb`. Chance is the dashed curve the paper plots in Figure 4e, read off the figure (`fig4e_digitised.py`). It is not simulated.
+Maximum difference from the published curves: humans 0.012, IVSN 0.031. Mean fixations to target, IVSN: 8.05 ± 7.52 (published 8.3 ± 7.5). On the paper's example (image 44, Figure 4b) IVSN finds the target in 3 fixations, as published. Humans are the 15 `_oracle` files over all 480 trials, using the authors' plotting line. IVSN is the headline run in `exp2_naturaldesign_ivsn.ipynb`. Chance is the dashed curve the paper plots in Figure 4e, read off the figure (`fig4e_digitised.py`). It is not simulated. The figure is `results/NaturalDesign/fig4e_cumulative.png`.
 
 ### Figure 5e — cumulative search performance
 
@@ -55,26 +55,39 @@ Maximum difference from the published curves: humans 0.012, IVSN 0.035. Mean fix
 |---|---|---|---|---|---|---|---|---|
 | Humans (here) | 0.022 | 0.063 | 0.161 | 0.269 | 0.434 | 0.625 | 0.707 | 0.724 |
 | Published | 0.021 | 0.063 | 0.159 | 0.264 | 0.436 | 0.626 | 0.712 | 0.732 |
-| IVSN (here) | 0.030 | 0.030 | 0.090 | 0.149 | 0.254 | 0.537 | 0.672 | 0.791 |
+| IVSN (here) | 0.015 | 0.060 | 0.104 | 0.164 | 0.299 | 0.567 | 0.672 | 0.776 |
 | Published | 0.016 | 0.042 | 0.124 | 0.170 | 0.307 | 0.580 | 0.659 | 0.762 |
 | Chance (published, digitised) | 0.021 | 0.021 | 0.050 | 0.091 | 0.241 | 0.411 | 0.580 | 0.680 |
 
-Maximum difference from the published curves: humans 0.011, IVSN 0.087. On the paper's example (`cropped_2_5`, Figure 5a) IVSN finds Waldo in 9 fixations, as published. Humans are the 15 `_oracle` files over all 134 trials, with the centre column dropped, as for Figure 4e. IVSN uses a 100 px inhibition window (Methods). The published curves were read from the vector graphics of the paper PDF (`fig5e_digitised.py`).
+Maximum difference from the published curves: humans 0.011, IVSN 0.102. On the paper's example (`cropped_2_5`, Figure 5a) IVSN finds Waldo in 8 fixations; the paper says 9 (see Per-image instability). Humans are the 15 `_oracle` files over all 134 trials, with the centre column dropped, as for Figure 4e. IVSN uses a 100 px inhibition window (Methods). The published curves were read from the vector graphics of the paper PDF (`fig5e_digitised.py`).
 
 ### Superseded model numbers
 
 Earlier versions of these results imitated the original code incompletely. **They are superseded, not alternatives**, and are kept here for the record.
 
-| | Earlier headline | `2d7bb2e` pipeline | **Now** |
-|---|---|---|---|
-| 3e, max \|diff\| | 0.013 (Caffe; torchvision 0.023) | 0.040 | **0.007** |
-| 4e, max \|diff\| | 0.028 | 0.048 | **0.035** |
-| 5e, max \|diff\| | 0.073 | 0.073 | **0.087** |
-| 5a, fixations on `cropped_2_5` (published 9) | 11 | 11 | **9** |
+| | Earlier headline | `2d7bb2e` pipeline | Original code, no JPEG round-trip | **Now** |
+|---|---|---|---|---|
+| 3e, max \|diff\| | 0.013 (Caffe; torchvision 0.023) | 0.040 | 0.007 (no tiles, so no JPEG step) | **0.007** |
+| 4e, max \|diff\| | 0.028 | 0.048 | 0.035 | **0.031** |
+| 5e, max \|diff\| | 0.073 | 0.073 | 0.087 | **0.102** |
+| 4b, fixations on image 44 (published 3) | 3 | 3 | 3 | **3** |
+| 5a, fixations on `cropped_2_5` (published 9) | 11 | 11 | 9 | **8** |
 
 - The earlier Experiment 1 and 2 headlines left out three details the original scripts contain: padding 1 on the 1×1 convolution, Torch7's `image.scale` for inputs with MATLAB's bicubic map resize, and (Experiment 2) resizing to 1028 rows before tiling.
 - The `2d7bb2e` pipeline and the earlier Experiment 3 headline added them, but **imitated Torch7's resize incorrectly: they interpolated when shrinking and rounded to 8 bits.** Torch7's default `bilinear` mode area-averages when shrinking and works in floating point (`image.c`, `Main_scaleLinear_rowcol`). **The 0.073 reported earlier for Figure 5e came from that bug.**
-- The corrected pipeline fits 4e and 5e less closely than the earlier numbers, but matches both of the paper's example counts (4b: 3; 5a: 9).
+- The no-JPEG column omits a step of the original code: `Preprocess*.m:15` writes each tile as a JPEG (MATLAB's default quality 75) that the Lua then reads. PIL at quality 75 reproduces the authors' distributed tiles (`choppednaturaldesign/`, `choppedwaldo/`) to a mean pixel difference of 0.00 (grey) / 0.02 (colour), against 1.5-5.2 without the round-trip. Experiment 1 writes no tiles, so it is unchanged.
+- The headline fits 5e less closely than the superseded runs. The curve fits are reported as they are, not used to choose: the configuration is set by the original scripts.
+
+### Per-image instability
+
+Three measurements show that IVSN's per-image results move with small changes to the input or the weights:
+
+- **Experiment 1:** 207 of the 300 arrays give the target a different rank under the two weight sets (torchvision and Caffe), while the two curves stay within 0.023 and 0.013 of the published one.
+- **Experiment 2:** the tile JPEG round-trip changes the fixation count on 122 of the 240 natural-design images, while the curve moves by at most 0.029.
+- **Experiment 3:** the same JPEG round-trip changes the count on 63 of the 67 Waldo images, while the curve moves by at most 0.060.
+
+**The aggregate curves reproduce; per-image behaviour does not.** A replication can match the published cumulative curves without matching the paper's fixation count on any one image.
+Figure 5a's example (`cropped_2_5`) shows this: the count is 9 without the JPEG round-trip and 8 with it, against the paper's 9. Single-image counts, including the paper's two examples (4b and 5a), should therefore not be used to choose between configurations.
 
 ### Figures 3d, 4d, 5d — first-fixation reaction time
 
@@ -92,7 +105,8 @@ Histogram peak heights are 0.218, 0.283 and 0.281 against roughly 0.21, 0.28 and
 codes/
   ivsn_pipeline.py                 The IVSN pipeline for all three experiments, with
                                    per-experiment CONFIG from the original scripts.
-  run_pipeline.py                  Writes or verifies its results (*_origcode.pkl).
+  run_pipeline.py                  Writes or verifies its results (*_origcode_jpeg.pkl;
+                                   Exp 1: IVSN_rank_origcode.pkl).
   exp1_arrays.ipynb                Figures 3a, 3b, 3c, 3e. Loads saved results.
   first_fixation_rt.ipynb          Figures 3d, 4d, 5d. All three experiments.
   exp2_naturaldesign_ivsn.ipynb    Figures 4a, 4b, 4c and the IVSN Figure 4e curve.
@@ -167,6 +181,7 @@ All three experiments use `codes/ivsn_pipeline.py`, configured per experiment (`
 | Torch7 `image.scale` for target and search input | `…array.lua:78, 83` | `…naturaldesign.lua:83, 95` | `…waldo.lua:83, 94` |
 | MATLAB bicubic map resize | `visAttentionMap_array.m:8` | `visAttentionMap_naturaldesign.m:61` | `visAttentionMap_waldo.m:61` |
 | Resize to 1028×1280, then 224×224 tiles | absent: whole array to 224 | `PreprocessNaturalDesign.m:13, 16` | `PreprocessWaldoImage.m:13, 16` |
+| Tiles written to JPEG (quality 75) and read back | absent: no tiles | `PreprocessNaturalDesign.m:15` | `PreprocessWaldoImage.m:15` |
 | Input colour | grey | grey | colour |
 | Inhibition window | slots | 200 px | 100 px |
 
@@ -219,7 +234,7 @@ Undocumented upstream, and established here.
 
 ## Known discrepancies
 
-**Figures 4e and 5e, IVSN, 0.035 and 0.087 from the published curves.** The pipeline follows the original scripts, and on both papers' examples it reproduces the published fixation counts. The published Figure 5e IVSN curve has error bars and is not a multiple of 1/67, so it is not a single deterministic pass, which bounds how closely one run can match it.
+**Figures 4e and 5e, IVSN, 0.031 and 0.102 from the published curves.** The pipeline follows the original scripts. The published Figure 5e IVSN curve has error bars and is not a multiple of 1/67, so it is not a single deterministic pass, which bounds how closely one run can match it.
 
 **Figure 4d, mean 27 ms low.** The standard deviation matches to 0.2 ms and the distribution peak matches, so the measured quantity is right. A shift with the spread preserved suggests a constant offset or a different trial set. No filter tested moved it by more than 5 ms.
 
