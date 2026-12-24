@@ -38,6 +38,32 @@ The authors' Lua scripts contain a side effect that the Methods do not describe:
 
 With the overwrite emulated, `ivsn_pipeline.py` reproduces all 62 to about 1e-6 of the peak. Without it, they differ by 6.5-26%. From the authors' sample inputs, the stitched maps and fixation sequences of both examples then match `visAttentionMap_*.m` exactly. The same check confirmed that every other step is exact: the Torch7 resize, the anisotropic scaling of partial edge tiles, the bicubic map resize, the 1028-row stitched map, and the single global normalisation.
 
+**The mechanism is tested on its own, not only through the emulation** (`codes/test_shared_buffer.py`). The emulation copies the target's values in explicitly, so the test instead builds layers that follow Torch7's buffer rules, each checked in the Torch7 source:
+
+| Torch7 rule | Source |
+|---|---|
+| loadcaffe builds every ReLU in place | `loadcaffe.cpp:250`, `nn.ReLU(true)` |
+| An in-place ReLU points its output at the input's storage | `Threshold.c:15-21`, `THTensor_(set)(output, input)` |
+| A convolution resizes and reuses its own output buffer on every call | `SpatialConvolutionMM.c:154, 168` |
+| Resizing reallocates the storage only when it must grow | `THTensor.c:849-850` |
+| `Sequential` returns the last module's output | `Sequential.lua:41-47` |
+| The Lua's `:squeeze()` makes a new view of the same storage | `THTensor.c:545` |
+
+| Test | Shared layer objects | Separate buffers, shared weights |
+|---|---|---|
+| Stock PyTorch, shared in-place `nn.ReLU` modules | no corruption: PyTorch modules keep no output buffers, so a PyTorch port cannot show the effect | — |
+| A small network under Torch7's rules | the first n stored search values become exactly the target's ReLU output; the rest are unchanged | no change |
+| The full Caffe VGG16 under Torch7's rules, in the Lua's order, against the authors' 62 maps | about 1e-6 (Exp 2: 9.0e-7, Exp 3: 1.5e-6, Exp 1: 1.2e-6) | 26%, 20%, 6.7% off |
+
+**The lab's own later code builds the networks separately.** `kreimanlab/HumanIntentionInferenceZeroShot`, the next Lua project, was first committed on 2018-07-31, after IVSN's April 2018 code. In all three of its scripts (`torchMM/MMInferArray.lua:56`, `MMInferNaturalDesign.lua:56`, `MMFixationDistArray.lua:42`) it uses `model_target=model_stimuli:clone('weight','bias')`, which shares the weights but not the buffers. This was present from its first commit.
+
+That is consistent with the pattern being recognised and avoided, though the commit gives no reason. `VisualSearchZeroShot` itself was never changed: its 2018-06-22 commit added the natural-design script with the same shared construction, and later commits touch only data and the README.
+
+The other descendants do not bear on this:
+- `kreimanlab/RefixationModel` (2020) uses a single PyTorch VGG16 and cosine similarity.
+- `kreimanlab/VisualSearchAsymmetry` (eccNET, 2021) is TensorFlow.
+- The upstream PyTorch port of IVSN (`IVSN_natural.ipynb`) also passes one `model_vgg`'s layers to both branches, which is harmless in PyTorch.
+
 `ivsn_pipeline.CONFIG` has `overwrite=True` for all three experiments; `overwrite=False` turns it off. Both sets of results are kept:
 - **With the overwrite** (`*_origcode_overwrite.pkl`, `*_origcode_jpeg_overwrite.pkl`) is the faithful reproduction of the published figures.
 - **Without it** (`*_origcode.pkl`, `*_origcode_jpeg.pkl`) is what the method described in the Methods actually does.
@@ -58,20 +84,20 @@ With the overwrite emulated, `ivsn_pipeline.py` reproduces all 62 to about 1e-6 
 - **Experiments 2 and 3 improve substantially.** The fixation count changes on 104 of 240 natural-design images and 57 of 67 Waldo images. Both curves come within 0.026 of the published ones, and the mean fixations match the published values to within 0.1.
 - **Figure 5a's example now takes 9 fixations, as published.**
 
-Most of the Experiment 3 gap reported earlier (0.102) was therefore this side effect, not the configuration. The figures and notebooks below still show the run without the overwrite until they are switched.
+Most of the Experiment 3 gap reported earlier (0.102) was therefore this side effect, not the configuration. **The figures, notebooks and tables below use the run with the overwrite as the headline**, with the method as described alongside it.
 
 ### Figure 3e — cumulative search performance
 
-| Fixation | Humans (here) | Published | IVSN (here) | Published | Chance |
-|---|---|---|---|---|---|
-| 1 | 0.262 | 0.26 | 0.323 | 0.32 | 0.167 |
-| 2 | 0.520 | 0.52 | 0.527 | 0.52 | 0.333 |
-| 3 | 0.689 | 0.69 | 0.670 | 0.67 | 0.500 |
-| 4 | 0.806 | 0.80 | 0.807 | 0.80 | 0.667 |
-| 5 | 0.887 | 0.89 | 0.890 | 0.89 | 0.833 |
-| 6 | 0.933 | 0.93 | 1.000 | 1.00 | 1.000 |
+| Fixation | Humans (here) | Published | IVSN, original code (here) | IVSN, method as described | Published | Chance |
+|---|---|---|---|---|---|---|
+| 1 | 0.262 | 0.26 | 0.317 | 0.323 | 0.32 | 0.167 |
+| 2 | 0.520 | 0.52 | 0.517 | 0.527 | 0.52 | 0.333 |
+| 3 | 0.689 | 0.69 | 0.677 | 0.670 | 0.67 | 0.500 |
+| 4 | 0.806 | 0.80 | 0.797 | 0.807 | 0.80 | 0.667 |
+| 5 | 0.887 | 0.89 | 0.890 | 0.890 | 0.89 | 0.833 |
+| 6 | 0.933 | 0.93 | 1.000 | 1.000 | 1.00 | 1.000 |
 
-Mean fixations to target: humans 2.61 ± 0.20 (published 2.60 ± 0.22), IVSN 2.78 ± 1.71 (published 2.80 ± 1.71). Maximum difference: humans 0.006, IVSN 0.007.
+Mean fixations to target: humans 2.61 ± 0.20 (published 2.60 ± 0.22). IVSN with the original code: 2.80 ± 1.71, the published value exactly. IVSN as the method describes it: 2.78 ± 1.71. Maximum difference: humans 0.006, IVSN 0.007 with either.
 
 ### Figure 4e — cumulative search performance
 
@@ -79,14 +105,15 @@ Mean fixations to target: humans 2.61 ± 0.20 (published 2.60 ± 0.22), IVSN 2.7
 |---|---|---|---|---|---|---|---|
 | Humans (here) | 0.184 | 0.356 | 0.465 | 0.585 | 0.712 | 0.788 | 0.814 |
 | Published | 0.183 | 0.358 | 0.472 | 0.593 | 0.716 | 0.792 | 0.816 |
-| IVSN (here) | 0.108 | 0.229 | 0.321 | 0.458 | 0.758 | 0.925 | 0.983 |
+| IVSN, original code (here) | 0.125 | 0.221 | 0.300 | 0.433 | 0.733 | 0.925 | 0.979 |
+| IVSN, method as described | 0.108 | 0.229 | 0.321 | 0.458 | 0.758 | 0.925 | 0.983 |
 | Published | 0.125 | 0.207 | 0.297 | 0.446 | 0.725 | 0.921 | 0.972 |
 | Chance (published) | 0.070 | 0.135 | 0.194 | 0.304 | 0.526 | 0.788 | 0.918 |
 
-Maximum difference from the published curves, over all 30 fixations: **humans 0.009, IVSN 0.044** (largest at fixation 7: 0.617 against 0.573). Mean fixations to target, IVSN: 8.05 ± 7.52 (published 8.3 ± 7.5). On the paper's example (image 44, Figure 4b) IVSN finds the target in 3 fixations, as published. Humans are the 15 `_oracle` files over all 480 trials, using the authors' plotting line. IVSN is the headline run in `exp2_naturaldesign_ivsn.ipynb`. Chance is the dashed curve the paper plots in Figure 4e. It is not simulated. The figure is `results/NaturalDesign/fig4e_cumulative.png`.
+Maximum difference from the published curves, over all 30 fixations: **humans 0.009, IVSN 0.026** (original code; largest at fixation 6, 0.533 against 0.507). The method as described gives 0.044 (fixation 7: 0.617 against 0.573). Mean fixations to target, IVSN: 8.31 ± 7.59 with the original code and 8.05 ± 7.52 as described (published 8.3 ± 7.5). On the paper's example (image 44, Figure 4b) both find the target in 3 fixations, as published. Humans are the 15 `_oracle` files over all 480 trials, using the authors' plotting line. IVSN is the headline run in `exp2_naturaldesign_ivsn.ipynb`. Chance is the dashed curve the paper plots in Figure 4e. It is not simulated. The figure is `results/NaturalDesign/fig4e_cumulative.png`.
 
 The published curves are read from the vector graphics of the paper PDF at every fixation 1-30 (`digitise_fig4e.py`, values in `fig4e_digitised.py`), as for Figure 5e. An earlier reading at seven fixations (1, 2, 3, 5, 10, 20, 30; humans to two decimals) gave humans 0.012 and IVSN 0.031. **The 7-point reading understated the IVSN error, because the largest gaps fall between those points.** It overstated the human error through rounding.
-Under the finer measurement the ranking of the original-code runs is unchanged: headline 0.044, no JPEG round-trip 0.046, earlier headline 0.050. Two older comparison runs do reorder (forced-centre runs now fit slightly better than their no-centre versions; torchvision with a forced centre, 0.043, is 0.001 closer than the headline), which shows how little these fits separate configurations; see `exp2_naturaldesign_ivsn.ipynb`.
+Under the finer measurement the ranking of the runs without the overwrite is unchanged: method as described 0.044, no JPEG round-trip 0.046, earlier headline 0.050. Two older comparison runs do reorder (forced-centre runs now fit slightly better than their no-centre versions; torchvision with a forced centre, 0.043, is 0.001 closer than the method as described), which shows how little these fits separate configurations; see `exp2_naturaldesign_ivsn.ipynb`.
 
 ### Figure 5e — cumulative search performance
 
@@ -94,11 +121,12 @@ Under the finer measurement the ranking of the original-code runs is unchanged: 
 |---|---|---|---|---|---|---|---|---|
 | Humans (here) | 0.022 | 0.063 | 0.161 | 0.269 | 0.434 | 0.625 | 0.707 | 0.724 |
 | Published | 0.021 | 0.063 | 0.159 | 0.264 | 0.436 | 0.626 | 0.712 | 0.732 |
-| IVSN (here) | 0.015 | 0.060 | 0.104 | 0.164 | 0.299 | 0.567 | 0.672 | 0.776 |
+| IVSN, original code (here) | 0.015 | 0.045 | 0.119 | 0.164 | 0.299 | 0.582 | 0.657 | 0.761 |
+| IVSN, method as described | 0.015 | 0.060 | 0.104 | 0.164 | 0.299 | 0.567 | 0.672 | 0.776 |
 | Published | 0.016 | 0.042 | 0.124 | 0.170 | 0.307 | 0.580 | 0.659 | 0.762 |
 | Chance (published, digitised) | 0.021 | 0.021 | 0.050 | 0.091 | 0.241 | 0.411 | 0.580 | 0.680 |
 
-Maximum difference from the published curves: humans 0.011, IVSN 0.102. On the paper's example (`cropped_2_5`, Figure 5a) IVSN finds Waldo in 8 fixations; the paper says 9 (see Per-image instability). Humans are the 15 `_oracle` files over all 134 trials, with the centre column dropped, as for Figure 4e. IVSN uses a 100 px inhibition window (Methods). The published curves were read from the vector graphics of the paper PDF (`fig5e_digitised.py`).
+Maximum difference from the published curves: humans 0.011; IVSN 0.026 with the original code (fixation 32; only fixations 31-32 differ by more than 0.02) and 0.102 as the method describes it (fixation 29). Mean fixations over images found within 80: 29.06 ± 21.67 with the original code, 31.10 ± 21.92 as described (published 29.0 ± 21.6). On the paper's example (`cropped_2_5`, Figure 5a) IVSN finds Waldo in 9 fixations with the original code, as published, and 8 as described (see Per-image instability). Humans are the 15 `_oracle` files over all 134 trials, with the centre column dropped, as for Figure 4e. IVSN uses a 100 px inhibition window (Methods). The published curves were read from the vector graphics of the paper PDF (`fig5e_digitised.py`).
 
 ### Supplementary Figure 12C-D — humans with and without the oracle
 
@@ -133,20 +161,20 @@ Earlier Figure 6 numbers in this repository are void. They averaged in the wrong
 
 ### Superseded model numbers
 
-Earlier versions of these results imitated the original code incompletely. **They are superseded, not alternatives**, and are kept here for the record.
+Earlier versions of these results imitated the original code incompletely. **They are superseded, not alternatives**, and are kept here for the record. The last two columns are both results: the original code, which reproduces the published figures, and the method as the Methods describe it (see above).
 
-| | Earlier headline | `2d7bb2e` pipeline | Original code, no JPEG round-trip | **Now** |
+| | Earlier headline | `2d7bb2e` pipeline | Original code, no JPEG round-trip | Method as described (result) | **Original code (headline)** |
 |---|---|---|---|---|
-| 3e, max \|diff\| | 0.013 (Caffe; torchvision 0.023) | 0.040 | 0.007 (no tiles, so no JPEG step) | **0.007** |
-| 4e, max \|diff\| (all 30 fixations) | 0.050 (7-point: 0.028) | 0.049 (0.048) | 0.046 (0.035) | **0.044** (0.031) |
-| 5e, max \|diff\| | 0.073 | 0.073 | 0.087 | **0.102** |
-| 4b, fixations on image 44 (published 3) | 3 | 3 | 3 | **3** |
-| 5a, fixations on `cropped_2_5` (published 9) | 11 | 11 | 9 | **8** |
+| 3e, max \|diff\| | 0.013 (Caffe; torchvision 0.023) | 0.040 | 0.007 (no tiles, so no JPEG step) | 0.007 | **0.007** |
+| 4e, max \|diff\| (all 30 fixations) | 0.050 (7-point: 0.028) | 0.049 (0.048) | 0.046 (0.035) | 0.044 (0.031) | **0.026** |
+| 5e, max \|diff\| | 0.073 | 0.073 | 0.087 | 0.102 | **0.026** |
+| 4b, fixations on image 44 (published 3) | 3 | 3 | 3 | 3 | **3** |
+| 5a, fixations on `cropped_2_5` (published 9) | 11 | 11 | 9 | 8 | **9** |
 
 - The earlier Experiment 1 and 2 headlines left out three details the original scripts contain: padding 1 on the 1×1 convolution, Torch7's `image.scale` for inputs with MATLAB's bicubic map resize, and (Experiment 2) resizing to 1028 rows before tiling.
 - The `2d7bb2e` pipeline and the earlier Experiment 3 headline added them, but **imitated Torch7's resize incorrectly: they interpolated when shrinking and rounded to 8 bits.** Torch7's default `bilinear` mode area-averages when shrinking and works in floating point (`image.c`, `Main_scaleLinear_rowcol`). **The 0.073 reported earlier for Figure 5e came from that bug.**
 - The no-JPEG column omits a step of the original code: `Preprocess*.m:15` writes each tile as a JPEG (MATLAB's default quality 75) that the Lua then reads. PIL at quality 75 reproduces the authors' distributed tiles (`choppednaturaldesign/`, `choppedwaldo/`) to a mean pixel difference of 0.00 (grey) / 0.02 (colour), against 1.5-5.2 without the round-trip. Experiment 1 writes no tiles, so it is unchanged.
-- The headline fits 5e less closely than the superseded runs. The curve fits are reported as they are, not used to choose: the configuration is set by the original scripts.
+- Without the overwrite, the method as described fits 5e less closely than the superseded runs. The curve fits are reported as they are, not used to choose: the configuration is set by the original scripts, and the overwrite was adopted because it reproduces the authors' raw maps, not because it improves the curves.
 
 ### Per-image instability
 
@@ -155,9 +183,10 @@ Three measurements show that IVSN's per-image results move with small changes to
 - **Experiment 1:** 207 of the 300 arrays give the target a different rank under the two weight sets (torchvision and Caffe), while the two curves stay within 0.023 and 0.013 of the published one.
 - **Experiment 2:** the tile JPEG round-trip changes the fixation count on 122 of the 240 natural-design images, while the curve moves by at most 0.029.
 - **Experiment 3:** the same JPEG round-trip changes the count on 63 of the 67 Waldo images, while the curve moves by at most 0.060.
+- **The overwrite** changes the target's rank on 24 of 300 arrays, and the fixation count on 104 of 240 natural-design and 57 of 67 Waldo images.
 
 **The aggregate curves reproduce; per-image behaviour does not.** A replication can match the published cumulative curves without matching the paper's fixation count on any one image.
-Figure 5a's example (`cropped_2_5`) shows this: the count is 9 without the JPEG round-trip and 8 with it, against the paper's 9. Single-image counts, including the paper's two examples (4b and 5a), should therefore not be used to choose between configurations.
+Figure 5a's example (`cropped_2_5`) shows this: without the overwrite the count is 9 without the JPEG round-trip and 8 with it, against the paper's 9; with the overwrite it is 9. Single-image counts, including the paper's two examples (4b and 5a), should therefore not be used to choose between configurations.
 
 ### Figures 3d, 4d, 5d — first-fixation reaction time
 
@@ -175,8 +204,10 @@ Histogram peak heights are 0.218, 0.283 and 0.281 against roughly 0.21, 0.28 and
 codes/
   ivsn_pipeline.py                 The IVSN pipeline for all three experiments, with
                                    per-experiment CONFIG from the original scripts.
-  run_pipeline.py                  Writes or verifies its results (*_origcode_jpeg.pkl;
-                                   Exp 1: IVSN_rank_origcode.pkl).
+  run_pipeline.py                  Writes or verifies its results: *_origcode_jpeg_overwrite.pkl
+                                   (Exp 1: IVSN_rank_origcode_overwrite.pkl), the original code;
+                                   with `nooverwrite`, *_origcode_jpeg.pkl, the method as described.
+  test_shared_buffer.py            Tests the Lua's shared-buffer overwrite under Torch7's rules.
   exp1_arrays.ipynb                Figures 3a, 3b, 3c, 3e. Loads saved results.
   first_fixation_rt.ipynb          Figures 3d, 4d, 5d. All three experiments.
   exp2_naturaldesign_ivsn.ipynb    Figures 4a, 4b, 4c and the IVSN Figure 4e curve.
