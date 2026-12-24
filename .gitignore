@@ -12,6 +12,8 @@ results/Array/*
 !results/Waldo/
 results/Waldo/*
 !results/Waldo/*.png
+!results/Waldo/IVSN_res_*.pkl
+!results/Waldo/IVSN_scanpath_*.pkl
 codes/dataset/
 __pycache__/
 *.pyc
