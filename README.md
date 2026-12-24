@@ -97,7 +97,7 @@ Download the three parts linked from the [original repository](https://github.co
 ### Install
 
 ```
-pip install torch torchvision numpy scipy matplotlib pillow pandas opencv-python
+pip install torch torchvision numpy scipy matplotlib pillow pandas opencv-python adjustText
 ```
 
 Tested with Python 3.12.14 and PyTorch 2.14.0 on Apple Silicon. Experiment 1 runs on CPU. Nothing is moved to MPS or CUDA.
