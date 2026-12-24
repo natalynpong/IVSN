@@ -61,6 +61,8 @@ results/
                                    are versioned. Large .pkl files are not.
 ```
 
+The IVSN outputs `results/NaturalDesign/IVSN_res_paperconfig*.pkl`, `results/NaturalDesign/IVSN_scanpath_paperconfig*.pkl` and `results/Array/IVSN_rank_caffe.pkl` are committed because the Caffe variants depend on a 553 MB external weights file (`~/fyp/reference/caffevgg16/VGG_ILSVRC_16_layers.caffemodel`, from the [authors' link](https://drive.google.com/open?id=1AEJse0liaT8uJoLmImqhyJN2y2_6mDsJ)) that a fresh clone will not have.
+
 `exp1_arrays.ipynb` imports neither `utils.py` nor the dataset loader. It loads images directly, builds the model inline, and scores by slot ranking.
 
 ## Running the replication
