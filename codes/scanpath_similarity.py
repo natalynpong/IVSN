@@ -4,20 +4,25 @@ Definition used (Methods, "Comparisons of fixation patterns", and Supplementary 
 - Fixations are turned into letters. Experiment 1: the six object locations. Experiments 2-3: a mean-shift
   clustering (flat kernel, bandwidth `bw` px) per image over all human fixations on that image (15
   subjects, both presentations, central start excluded); each cluster is a letter.
-- Each sequence starts after the central start, is cut to the first N fixations (6, 30, 80), and its
-  first fixation is dropped. This is the rule that reproduces all five Supplementary Figure 6 scores.
+- Each sequence starts after the central start and is cut to the first N fixations (6, 30, 80). The
+  first fixation is kept: Supplementary Figure 6's examples drop it, but keeping it is what matches the
+  Supplementary Figure 8D curve (Experiment 1, length 1: 0.353 against 0.354) and lets Experiment 1
+  reach length 6, as the published curves do.
 - Two sequences are compared on their first x letters, for every x where both have at least x letters
   (Supplementary text). Needleman-Wunsch with match 1, mismatch 0, gap 0 (= longest common
   subsequence), divided by the longer sequence (= x).
-- A pair's score on an image is the mean over x; a subject's score is the mean over images (and over
-  partners, model repetitions); bars are mean +- SEM over the 15 subjects. This follows the lab's
-  later code (kreimanlab/RefixationModel, fcn_MMevalSSAcrossTime.m: nanmean over x, then over images).
+- A subject's curve is the mean over images (and partners, model repetitions) at each length x; a
+  Figure 6 bar is the mean of that curve over lengths, then mean +- SEM over the 15 subjects. The
+  published bars equal the means of the published Supplementary Figure 8D curves (Experiment 1:
+  0.497 / 0.443 / 0.399 / 0.024 against 0.499 / 0.444 / 0.400 / 0.024). The lab's later code
+  (fcn_MMevalSSAcrossTime.m) averages the other way round; that gave bars 0.15 too low.
 
 Letters for fixations that are not human (IVSN, chance): `assign="nearest"` gives the nearest cluster
 centre's letter; `assign="within"` gives it only within the bandwidth (Experiment 1: inside the slot's
 box), otherwise a letter that matches nothing.
 """
 import glob
+import warnings
 
 import numpy as np
 from scipy.io import loadmat
@@ -68,10 +73,10 @@ def letters(pts, centres, bw, within, nomatch):
 
 # ---------------- scoring ----------------
 def pair_scores(A, B, N_):
-    """A, B: lists of letter sequences (first fixation already dropped). Returns per-pair mean over x of
-    LCS(A[:x], B[:x]) / x, for x up to min(len A, len B, N_); NaN where that is 0."""
+    """A, B: lists of letter sequences. Returns (n, N_): LCS(A[:x], B[:x]) / x at x = 1..N_, NaN where
+    either sequence is shorter than x (Supplementary text: images with at least x fixations)."""
     n = len(A)
-    out = np.full(n, np.nan)
+    out = np.full((n, N_), np.nan)
     if n == 0:
         return out
     a = np.full((n, N_), PAD, int); b = np.full((n, N_), PAD - 1, int)
@@ -90,24 +95,35 @@ def pair_scores(A, B, N_):
             cur[:, j] = np.maximum(np.maximum(prev[:, j], cur[:, j - 1]), prev[:, j - 1] + eq[:, j - 1])
         diag[:, i] = cur[:, i] / i
         prev = cur
-    valid = np.arange(N_ + 1)[None] <= m[:, None]
-    valid[:, 0] = False
-    s = np.where(valid, diag, 0).sum(1)
-    ok = m > 0
-    out[ok] = s[ok] / m[ok]
-    return out
+    valid = np.arange(1, N_ + 1)[None] <= m[:, None]
+    return np.where(valid, diag[:, 1:], np.nan)
 
 
-def prep(seq, N_, drop_first=True):
-    """Cut to the first N fixations after the central start, then drop the first fixation."""
+def subject_curve(sc):
+    """Pair-by-length scores of one subject -> its curve: mean over images (pairs) at each length.
+    A Figure 6 bar is the mean of this curve over lengths (it equals the mean of the published
+    Supplementary Figure 8D-F curves), then the mean over subjects."""
+    with np.errstate(all="ignore"):
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            return np.nanmean(sc, 0)
+
+
+def prep(seq, N_, drop_first=False):
+    """Cut to the first N fixations after the central start; optionally drop the first fixation
+    (Supplementary Figure 6's examples drop it; the analysis keeps it, which is what matches the
+    Supplementary Figure 8D curve at length 1 and lets Experiment 1 reach length 6)."""
     seq = list(seq)[:N_]
     return seq[1:] if drop_first else seq
 
 
 # ---------------- data ----------------
-def humans(exp):
-    """{subject: {image: (first, second)}} fixation lists (x, y) after the central start, cut at the find
-    (oracle). Images are keys of the model scanpath dictionaries."""
+def humans(exp, cut_exp1=False):
+    """{subject: {image: (first, second)}} fixation lists (x, y) after the central start, as in the files.
+    Experiment 1: slot numbers. Its `_oracle` and plain files are identical (the oracle is only the
+    score sheet); cut_exp1=True cuts each trial at the score sheet's find (a reconstruction, not the
+    authors'). Images are keys of the model scanpath dictionaries."""
     out = {}
     if exp == 1:
         ARR = RC.ARR
@@ -124,7 +140,8 @@ def humans(exp):
                     xs, ys = np.atleast_1d(fd.Fix_posx[fix_row[r]]), np.atleast_1d(fd.Fix_posy[fix_row[r]])
                     sl = [SLOT_AT[(int(x), int(y))] for x, y in zip(xs[1:], ys[1:])]
                     hit = np.where(np.nan_to_num(sm[r]) == 1)[0]
-                    sl = sl[:hit[0] + 1] if len(hit) else sl[:6]
+                    if cut_exp1:
+                        sl = sl[:hit[0] + 1] if len(hit) else sl[:6]
                     pres.append((fix_row[r], sl))
                 pres.sort()                          # earlier presentation first
                 per[n] = (pres[0][1], pres[1][1])
@@ -212,8 +229,9 @@ def ivsn_paths(exp):
         return {k: [tuple(map(float, q)) for q in v] for k, v in pickle.load(fh).items()}
 
 
-def bars(exp, bw=None, assign="within", drop_first=True, chance_model="location", reps=100, seed=0):
-    """Per-subject scores (15,) for within-subject, between-subject, IVSN-human and chance-human."""
+def bars(exp, bw=None, assign="within", drop_first=False, chance_model="location", reps=100, seed=0, curves=False):
+    """Per-subject scores (15,) for within-subject, between-subject, IVSN-human and chance-human
+    (curves=True: per-subject curves (15, N) instead, before the mean over lengths)."""
     if exp not in _HUMANS:
         _HUMANS[exp] = humans(exp)
     H = _HUMANS[exp]
@@ -240,7 +258,8 @@ def bars(exp, bw=None, assign="within", drop_first=True, chance_model="location"
             lab_c[k] = [prep(list(rng.permutation(len(cen)))[:Nx], Nx, drop_first) for _ in range(reps)]
     out = {}
     A = [lab_h[k][s][0] for s in subj for k in keys]; B = [lab_h[k][s][1] for s in subj for k in keys]
-    out["Human-Within"] = np.nanmean(pair_scores(A, B, Nx).reshape(len(subj), len(keys)), 1)
+    per = lambda sc: np.array([subject_curve(x) for x in sc])
+    out["Human-Within"] = per(pair_scores(A, B, Nx).reshape(len(subj), len(keys), Nx))
     A, B, who = [], [], []
     for i, s in enumerate(subj):
         for t in subj:
@@ -248,10 +267,14 @@ def bars(exp, bw=None, assign="within", drop_first=True, chance_model="location"
                 for k in keys:
                     A.append(lab_h[k][s][0]); B.append(lab_h[k][t][0]); who.append(i)
     sc, who = pair_scores(A, B, Nx), np.array(who)
-    out["Human-Between"] = np.array([np.nanmean(sc[who == i]) for i in range(len(subj))])
+    out["Human-Between"] = np.array([subject_curve(sc[who == i]) for i in range(len(subj))])
     A = [lab_h[k][s][0] for s in subj for k in keys]; B = [lab_m[k] for s in subj for k in keys]
-    out["IVSN"] = np.nanmean(pair_scores(A, B, Nx).reshape(len(subj), len(keys)), 1)
+    out["IVSN"] = per(pair_scores(A, B, Nx).reshape(len(subj), len(keys), Nx))
     A = [lab_h[k][s][0] for s in subj for k in keys for _ in range(reps)]
     B = [c for s in subj for k in keys for c in lab_c[k]]
-    out["Chance"] = np.nanmean(pair_scores(A, B, Nx).reshape(len(subj), -1), 1)
-    return out
+    out["Chance"] = per(pair_scores(A, B, Nx).reshape(len(subj), -1, Nx))
+    if curves:
+        return out
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        return {k: np.nanmean(v, 1) for k, v in out.items()}
