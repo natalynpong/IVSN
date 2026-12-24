@@ -1,5 +1,8 @@
 """Digitise the dashed "Chance" curve of the published Figure 4e (one square marker per fixation).
 
+SUPERSEDED by digitise_fig4e.py, which reads all three curves from the PDF's vector graphics.
+Its output is kept as fig4e_digitised.chance_png (within 0.001 of the vector reading).
+
 The figure image is not in the repo. Download the publisher's full-resolution PNG (1756x1504):
   https://media.springernature.com/full/springer-static/image/art%3A10.1038%2Fs41467-018-06217-x/MediaObjects/41467_2018_6217_Fig4_HTML.png
 and run:  python digitise_fig4e_chance.py Fig4.png
@@ -7,7 +10,7 @@ and run:  python digitise_fig4e_chance.py Fig4.png
 Calibration: linear fits to the 11 y ticks (0..1) and the x ticks at fixations 5..30.
 Each chance value is the vertical centre of the black marker at that fixation.
 As a check, the blue and red curves are read at the fixations of fig4e_digitised.py and compared
-with the values there. The result was pasted into fig4e_digitised.chance.
+with the values there. The result was pasted into fig4e_digitised.chance (now chance_png).
 """
 import sys
 
@@ -54,10 +57,10 @@ def centroid(mask, n, half=2):
     return val(ys.mean())
 
 
-chance = np.array([marker(black, n) for n in D.fx_chance])
+chance = np.array([marker(black, n) for n in D.fx_chance])   # D.chance is now the vector reading; this script is superseded
 print("chance =", ", ".join(f"{v:.3f}" for v in chance))
-print("max |diff| from fig4e_digitised.chance:", f"{np.abs(chance - D.chance).max():.4f}")
-ivsn = np.array([marker(blue, n) for n in D.fx])
-hum = np.array([centroid(red, n) for n in D.fx])
-print(f"calibration check, max |diff| from fig4e_digitised: IVSN {np.abs(ivsn - D.ivsn).max():.3f}, "
-      f"humans {np.abs(hum - D.humans).max():.3f}")
+print("max |diff| from fig4e_digitised.chance_png:", f"{np.abs(chance - D.chance_png).max():.4f}")
+ivsn = np.array([marker(blue, n) for n in D.fx7])
+hum = np.array([centroid(red, n) for n in D.fx7])
+print(f"calibration check, max |diff| from fig4e_digitised: IVSN {np.abs(ivsn - D.ivsn7).max():.3f}, "
+      f"humans {np.abs(hum - D.humans7).max():.3f}")

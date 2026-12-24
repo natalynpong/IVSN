@@ -20,7 +20,7 @@ Selected panels of Figures 3, 4 and 5 are reproduced from the distributed data a
 | 3a, 3b, 3c, 3e | 1 — object arrays | Replicated; IVSN within 0.007 of the published curve |
 | 3d, 4d, 5d | 1, 2, 3 — first-fixation latency | Replicated |
 | 4a, 4b, 4c | 2 — natural images | Replicated on the paper's example (image 44); IVSN finds the target in 3 fixations, as published |
-| 4e | 2 — natural images | Replicated; IVSN within 0.031 of the published curve |
+| 4e | 2 — natural images | Replicated; humans within 0.009 and IVSN within 0.044 of the published curves (all 30 fixations) |
 | 5a, 5b, 5c | 3 — Waldo | Paper's example image (`cropped_2_5`); IVSN finds Waldo in 8 fixations, published 9 (see Per-image instability) |
 | 5e | 3 — Waldo | Humans replicated; IVSN within 0.102 of the published curve |
 
@@ -42,12 +42,15 @@ Mean fixations to target: humans 2.61 ± 0.20 (published 2.60 ± 0.22), IVSN 2.7
 | Fixation | 1 | 2 | 3 | 5 | 10 | 20 | 30 |
 |---|---|---|---|---|---|---|---|
 | Humans (here) | 0.184 | 0.356 | 0.465 | 0.585 | 0.712 | 0.788 | 0.814 |
-| Published | 0.18 | 0.36 | 0.47 | 0.59 | 0.71 | 0.80 | 0.82 |
+| Published | 0.183 | 0.358 | 0.472 | 0.593 | 0.716 | 0.792 | 0.816 |
 | IVSN (here) | 0.108 | 0.229 | 0.321 | 0.458 | 0.758 | 0.925 | 0.983 |
-| Published | 0.127 | 0.207 | 0.298 | 0.447 | 0.727 | 0.922 | 0.973 |
-| Chance (published, digitised) | 0.070 | 0.134 | 0.193 | 0.304 | 0.526 | 0.789 | 0.919 |
+| Published | 0.125 | 0.207 | 0.297 | 0.446 | 0.725 | 0.921 | 0.972 |
+| Chance (published) | 0.070 | 0.135 | 0.194 | 0.304 | 0.526 | 0.788 | 0.918 |
 
-Maximum difference from the published curves: humans 0.012, IVSN 0.031. Mean fixations to target, IVSN: 8.05 ± 7.52 (published 8.3 ± 7.5). On the paper's example (image 44, Figure 4b) IVSN finds the target in 3 fixations, as published. Humans are the 15 `_oracle` files over all 480 trials, using the authors' plotting line. IVSN is the headline run in `exp2_naturaldesign_ivsn.ipynb`. Chance is the dashed curve the paper plots in Figure 4e, read off the figure (`fig4e_digitised.py`). It is not simulated. The figure is `results/NaturalDesign/fig4e_cumulative.png`.
+Maximum difference from the published curves, over all 30 fixations: **humans 0.009, IVSN 0.044** (largest at fixation 7: 0.617 against 0.573). Mean fixations to target, IVSN: 8.05 ± 7.52 (published 8.3 ± 7.5). On the paper's example (image 44, Figure 4b) IVSN finds the target in 3 fixations, as published. Humans are the 15 `_oracle` files over all 480 trials, using the authors' plotting line. IVSN is the headline run in `exp2_naturaldesign_ivsn.ipynb`. Chance is the dashed curve the paper plots in Figure 4e. It is not simulated. The figure is `results/NaturalDesign/fig4e_cumulative.png`.
+
+The published curves are read from the vector graphics of the paper PDF at every fixation 1-30 (`digitise_fig4e.py`, values in `fig4e_digitised.py`), as for Figure 5e. An earlier reading at seven fixations (1, 2, 3, 5, 10, 20, 30; humans to two decimals) gave humans 0.012 and IVSN 0.031. **The 7-point reading understated the IVSN error, because the largest gaps fall between those points.** It overstated the human error through rounding.
+Under the finer measurement the ranking of the original-code runs is unchanged: headline 0.044, no JPEG round-trip 0.046, earlier headline 0.050. Two older comparison runs do reorder (forced-centre runs now fit slightly better than their no-centre versions; torchvision with a forced centre, 0.043, is 0.001 closer than the headline), which shows how little these fits separate configurations; see `exp2_naturaldesign_ivsn.ipynb`.
 
 ### Figure 5e — cumulative search performance
 
@@ -68,7 +71,7 @@ Earlier versions of these results imitated the original code incompletely. **The
 | | Earlier headline | `2d7bb2e` pipeline | Original code, no JPEG round-trip | **Now** |
 |---|---|---|---|---|
 | 3e, max \|diff\| | 0.013 (Caffe; torchvision 0.023) | 0.040 | 0.007 (no tiles, so no JPEG step) | **0.007** |
-| 4e, max \|diff\| | 0.028 | 0.048 | 0.035 | **0.031** |
+| 4e, max \|diff\| (all 30 fixations) | 0.050 (7-point: 0.028) | 0.049 (0.048) | 0.046 (0.035) | **0.044** (0.031) |
 | 5e, max \|diff\| | 0.073 | 0.073 | 0.087 | **0.102** |
 | 4b, fixations on image 44 (published 3) | 3 | 3 | 3 | **3** |
 | 5a, fixations on `cropped_2_5` (published 9) | 11 | 11 | 9 | **8** |
@@ -117,13 +120,14 @@ codes/
   run_caffe.py                     Superseded Experiment 1 and 2 runs, either weight set.
   caffe_vgg.py                     Loads the authors' Caffe VGG16 weights.
   compare_4e.py                    Experiment 2 runs against the published Figure 4e.
-  fig4e_digitised.py               Curves read off the published Figure 4e.
+  fig4e_digitised.py               Curves read off the published Figure 4e (30 points).
+  digitise_fig4e.py                Reads Figure 4e from the paper PDF (needs PyMuPDF).
   exp3_waldo.ipynb                 Figures 5a, 5b, 5c, 5e. Loads saved results.
   exp3_waldo.py                    Waldo data helpers; superseded Experiment 3 runs.
   fig5e_digitised.py               Curves read off the published Figure 5e.
   digitise_fig5e.py                Reads Figure 5e from the paper PDF (needs PyMuPDF).
   scanpath_plot.py                 Scanpath drawing for the Figure 5 panels.
-  digitise_fig4e_chance.py         Reads the Figure 4e chance curve off the figure.
+  digitise_fig4e_chance.py         Superseded: chance curve from the publisher's PNG.
   IVSN_natural.ipynb               Upstream Experiment 2 notebook.
   IVSN_COCO.ipynb                  Upstream COCO notebook.
   utils.py                         Upstream shared helpers.
@@ -234,11 +238,11 @@ Undocumented upstream, and established here.
 
 ## Known discrepancies
 
-**Figures 4e and 5e, IVSN, 0.031 and 0.102 from the published curves.** The pipeline follows the original scripts. The published Figure 5e IVSN curve has error bars and is not a multiple of 1/67, so it is not a single deterministic pass, which bounds how closely one run can match it.
+**Figures 4e and 5e, IVSN, 0.044 and 0.102 from the published curves.** The pipeline follows the original scripts. The published Figure 5e IVSN curve has error bars and is not a multiple of 1/67, so it is not a single deterministic pass, which bounds how closely one run can match it.
 
 **Figure 4d, mean 27 ms low.** The standard deviation matches to 0.2 ms and the distribution peak matches, so the measured quantity is right. A shift with the spread preserved suggests a constant offset or a different trial set. No filter tested moved it by more than 5 ms.
 
-**The lab-notebook Experiment 2 run is the PyTorch port's configuration, kept as a comparison.** The upstream notebook passes the target through `features[:30]` at 32×32, giving a 2×2×512 modulation kernel rather than the paper's 1×1×512 from pool5. It also resizes the search image whole to 512×512 rather than tiling at 224×224. It forces IVSN's first fixation to the centre and counts it as fixation 1, while the human centre is fixation 0 and is dropped. That asymmetry is a property of the port, not of the paper. This run fits Figure 4e within 0.060. The headline fits within 0.035.
+**The lab-notebook Experiment 2 run is the PyTorch port's configuration, kept as a comparison.** The upstream notebook passes the target through `features[:30]` at 32×32, giving a 2×2×512 modulation kernel rather than the paper's 1×1×512 from pool5. It also resizes the search image whole to 512×512 rather than tiling at 224×224. It forces IVSN's first fixation to the centre and counts it as fixation 1, while the human centre is fixation 0 and is dropped. That asymmetry is a property of the port, not of the paper. This run fits Figure 4e within 0.072. The headline fits within 0.044 (both over all 30 fixations).
 
 **Experiment 2 human trial selection does not reconcile.** Three defensible definitions over the 15 oracle subjects give 8.56 ± 1.16, 8.84 ± 1.16 and 6.10 ± 0.80 fixations. The paper quotes 6.2 ± 0.7, but its plotted curve appears to correspond to a different selection.
 
