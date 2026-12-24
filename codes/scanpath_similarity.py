@@ -11,6 +11,10 @@ Definition used (Methods, "Comparisons of fixation patterns", and Supplementary 
 - Two sequences are compared on their first x letters, for every x where both have at least x letters
   (Supplementary text). Needleman-Wunsch with match 1, mismatch 0, gap 0 (= longest common
   subsequence), divided by the longer sequence (= x).
+- Human scanpaths. Experiment 1: the files as they are. Its `_oracle` and plain files are identical:
+  the authors never cut these sequences, so neither is anything here. Experiments 2-3: the `_oracle`
+  files, cut at the find. IVSN's scanpaths are also cut at the find, and the published Figure 4e/5e
+  human curves come from these files. The two cases differ because the authors' files differ.
 - A subject's curve is the mean over images (and partners, model repetitions) at each length x; a
   Figure 6 bar is the mean of that curve over lengths, then mean +- SEM over the 15 subjects. The
   published bars equal the means of the published Supplementary Figure 8D curves (Experiment 1:
@@ -119,12 +123,13 @@ def prep(seq, N_, drop_first=False):
 
 
 # ---------------- data ----------------
-def humans(exp, cut_exp1=False, oracle=False):
+def humans(exp, cut_exp1=False, oracle=True):
     """{subject: {image: (first, second)}} fixation lists (x, y) after the central start, as in the files.
     Experiment 1: slot numbers. Its `_oracle` and plain files are identical (the oracle is only the
     score sheet); cut_exp1=True cuts each trial at the score sheet's find (a reconstruction, not the
-    authors'). Experiments 2-3: the plain files, whose sequences run past the find; oracle=True reads
-    the `_oracle` files instead, which end at the find. Images are keys of the model scanpath dictionaries."""
+    authors', and wrong: it made Supplementary Figure 8D's lengths 4-6 too steep). Experiments 2-3:
+    the `_oracle` files, which end at the find, like IVSN's scanpaths and like the files behind the
+    published Figure 4e/5e human curves; oracle=False reads the plain files, which run past it. Images are keys of the model scanpath dictionaries."""
     out = {}
     if exp == 1:
         ARR = RC.ARR
