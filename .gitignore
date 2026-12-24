@@ -6,6 +6,7 @@ results/NaturalDesign/*
 !results/NaturalDesign/IVSN_scanpath_paperconfig*.pkl
 !results/NaturalDesign/IVSN_*_pipeline.pkl
 !results/NaturalDesign/IVSN_*_origcode.pkl
+!results/NaturalDesign/IVSN_*_origcode_jpeg.pkl
 !results/NaturalDesign/*.png
 !results/Array/
 results/Array/*
