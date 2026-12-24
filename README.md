@@ -73,17 +73,27 @@ Maximum difference from the published curves: humans 0.011, IVSN 0.102. On the p
 
 Max |diff| from the published curves. The curve without the oracle is the plain (non-`_oracle`) files over all trials, centre column dropped. The next-best candidate is 0.041 for Experiment 2 and 0.043 for Experiment 3; click-based definitions are 0.062 or worse. The thick curves are those of Figures 4e and 5e. S12 is a raster image in the supplementary PDF, so the thin curves are a pixel reading. Reading the thick curve the same way recovers its vector values within 0.007. See `figS12_oracle.ipynb`; the figures are `results/NaturalDesign/figS12c_oracle.png` and `results/Waldo/figS12d_oracle.png`.
 
-### Figure 6 — scanpath similarity (four bars; model variants not run)
+### Figure 6 — scanpath similarity (within, between, IVSN; chance and model variants not done)
 
-Supplementary Figure 6 reading: match 1, mismatch 0, gap 0, divided by the longer sequence, first fixation dropped (this reproduces all five Supplementary Figure 6 scores); `_oracle` human scanpaths; per-image mean-shift clusters over all human fixations (Exp 1: the six object locations). No source gives the mean-shift bandwidth, so the bars are computed at 50, 100 and 200 px and the spread is reported.
+**Method:**
+- Scoring and averaging:
+  - Needleman–Wunsch with match 1, mismatch 0, gap 0, divided by the longer sequence. This reproduces the Supplementary Figure 6 examples.
+  - The first fixation is kept, because that matches Supplementary Figure 8D.
+  - The score is a curve over sequence length; a bar is its mean over length. This is the Figure 6 averaging: the published Figure 6a bars equal the means of the S8D curves.
+- Letters:
+  - Experiment 1: the six object locations.
+  - Experiments 2 and 3: per-image mean-shift clusters of all human fixations.
+- Human scanpaths:
+  - Experiment 1: the files as they are. Its `_oracle` and plain files are identical, so the authors never cut those sequences.
+  - Experiments 2 and 3: the `_oracle` files, cut at the find, like IVSN's scanpaths and like the files behind Figures 4e and 5e.
 
-| | Human within | Human between | IVSN | Chance |
-|---|---|---|---|---|
-| Exp 1, published / here | 0.499 / 0.350 | 0.444 / 0.289 | 0.400 / 0.254 | 0.024 / 0.066 |
-| Exp 2, published / here | 0.403 / 0.136-0.480 | 0.381 / 0.126-0.491 | 0.280 / 0.033-0.394 | 0.006 / 0.013-0.369 |
-| Exp 3, published / here | 0.380 / 0.152-0.419 | 0.337 / 0.111-0.362 | 0.268 / 0.045-0.284 | 0.017 / 0.034-0.279 |
+**Results:**
+- **Experiment 1 reproduces.** Bars 0.495 / 0.432 / 0.396 against 0.499 / 0.444 / 0.400. Every S8D point is within 0.024.
+- **Experiments 2 and 3 do not.** No source gives the mean-shift bandwidth. The human bars meet the published values at 124-147 px, IVSN at 178-201 px, so no single bandwidth fits.
+- **Experiment 2's within/between order is reversed** between 100 and 250 px.
+- **Chance is not reproduced.** The published curve falls with length. Every model tested here (random slot order, uniform locations, shuffled images) rises.
 
-The bandwidth controls every bar. Here IVSN sits near chance (a gap of 0.004-0.10, against 0.25-0.38 published). For chance, the Methods' uniform-location model comes closer than a random ordering of the clusters (Exp 1: 0.066 against 0.218, published 0.024), but neither reproduces the published chance bars, and no single bandwidth reproduces both the human and the chance bars. See `fig6_similarity.ipynb`; the figure is `results/fig6_scanpath_similarity.png`.
+Earlier Figure 6 numbers in this repository are void. They averaged in the wrong order, dropped the first fixation and, for Experiment 1, cut the sequences at the find. See `fig6_similarity.ipynb`; the figure is `results/fig6_scanpath_similarity.png`.
 
 ### Superseded model numbers
 
