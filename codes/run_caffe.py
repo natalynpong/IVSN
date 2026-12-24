@@ -43,13 +43,18 @@ ARR = "dataset/datasets/array/"
 IMG_W, IMG_H = 676, 756
 BOXES = {1: (0, 450, 155, 605), 2: (0, 150, 155, 305), 3: (260, 0, 415, 155),
          4: (520, 150, 675, 305), 5: (520, 450, 675, 605), 6: (260, 600, 415, 755)}
-MyData = loadmat(ARR + "psy/array.mat", squeeze_me=True, struct_as_record=False)["MyData"]
-target_slot = np.array([int(np.where(MyData[n].arraycate == MyData[n].targetcate)[0][0]) + 1 for n in range(300)])
+
+
+def target_slots():
+    MyData = loadmat(ARR + "psy/array.mat", squeeze_me=True, struct_as_record=False)["MyData"]
+    return np.array([int(np.where(MyData[n].arraycate == MyData[n].targetcate)[0][0]) + 1 for n in range(300)])
+
 paper_m = np.array([0.32, 0.52, 0.67, 0.80, 0.89, 1.00])
 
 
 def exp1(kind):
     sn, tn, to_t = build(kind)
+    target_slot = target_slots()
     rank = np.zeros(300, int)
     for n in range(300):
         s = sn(to_t(gray(f"{ARR}stimuli/array_{n+1}.jpg", 224)).unsqueeze(0))
