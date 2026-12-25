@@ -13,7 +13,7 @@ Work on branch `ivsn-replication`.
 
 ## Scope
 
-Selected panels of Figures 3, 4 and 5 are reproduced from the distributed data and the group's PyTorch implementation. All three experiments use one IVSN pipeline (`codes/ivsn_pipeline.py`), configured per experiment from the paper's Methods and the authors' original scripts (see Model configuration). With that configuration, humans and IVSN are counted the same way in Experiment 2: fixation n is the nth fixation after the central start for both. An earlier Experiment 2 run in the PyTorch port's configuration is kept as a comparison (see Known discrepancies).
+Selected panels of Figures 3, 4 and 5 are reproduced from the distributed data and the group's PyTorch implementation. All three experiments use one IVSN pipeline (`codes/ivsn_pipeline.py`), configured per experiment from the paper's Methods and the authors' original scripts (see [docs/model_configuration.md](docs/model_configuration.md)). With that configuration, humans and IVSN are counted the same way in Experiment 2: fixation n is the nth fixation after the central start for both. An earlier Experiment 2 run in the PyTorch port's configuration is kept as a comparison (see [Known discrepancies](#known-discrepancies)).
 
 | Figure | Experiment | Status |
 |---|---|---|
@@ -26,43 +26,9 @@ Selected panels of Figures 3, 4 and 5 are reproduced from the distributed data a
 
 ### Two sets of IVSN results: the original code, and the method as described
 
-The authors' Lua scripts contain a side effect that the Methods do not describe:
-- They build the search and target networks from the same layer objects (`cmodel:get(i)`; `IVSNtopdown_30_31_array.lua:36-43`, `…naturaldesign.lua:37-47`, `…waldo.lua:37-47`), and loadcaffe's ReLUs run in place.
-- Each script forwards the search image first and the target second (`…array.lua:91, 94`; `…naturaldesign.lua:105, 106`; `…waldo.lua:104, 105`).
-- The target pass resizes the shared conv5_3 output buffer to 512×2×2 without reallocating it. So when the 1×1 convolution runs, the first 2,048 values of the search image's features (channels 0-10) are the target's features.
+The authors' Lua scripts contain a side effect that the Methods do not describe. They build the search and target networks from the same layer objects, and loadcaffe's ReLUs run in place. When the target is forwarded after the search image, it overwrites the first 2,048 values (channels 0-10) of the search image's relu5_3 features before the 1×1 convolution runs.
 
-**This is verified against the authors' own outputs.** They distribute 62 raw network maps:
-- the 30 tiles of natural-design image 4 (`choppednaturaldesign/*_layertopdown.mat`);
-- the 30 tiles of Waldo `cropped_2_1` (`choppedwaldo/`);
-- arrays 1 and 2 of Experiment 1 (`results/result_30_31_{1,2}.mat`).
-
-With the overwrite emulated, `ivsn_pipeline.py` reproduces all 62 to about 1e-6 of the peak. Without it, they differ by 6.5-26%. From the authors' sample inputs, the stitched maps and fixation sequences of both examples then match `visAttentionMap_*.m` exactly. The same check confirmed that every other step is exact: the Torch7 resize, the anisotropic scaling of partial edge tiles, the bicubic map resize, the 1028-row stitched map, and the single global normalisation.
-
-**The mechanism is tested on its own, not only through the emulation** (`codes/test_shared_buffer.py`). The emulation copies the target's values in explicitly, so the test instead builds layers that follow Torch7's buffer rules, each checked in the Torch7 source:
-
-| Torch7 rule | Source |
-|---|---|
-| loadcaffe builds every ReLU in place | `loadcaffe.cpp:250`, `nn.ReLU(true)` |
-| An in-place ReLU points its output at the input's storage | `Threshold.c:15-21`, `THTensor_(set)(output, input)` |
-| A convolution resizes and reuses its own output buffer on every call | `SpatialConvolutionMM.c:154, 168` |
-| Resizing reallocates the storage only when it must grow | `THTensor.c:849-850` |
-| `Sequential` returns the last module's output | `Sequential.lua:41-47` |
-| The Lua's `:squeeze()` makes a new view of the same storage | `THTensor.c:545` |
-
-| Test | Shared layer objects | Separate buffers, shared weights |
-|---|---|---|
-| Stock PyTorch, shared in-place `nn.ReLU` modules | no corruption: PyTorch modules keep no output buffers, so a PyTorch port cannot show the effect | — |
-| A small network under Torch7's rules | the first n stored search values become exactly the target's ReLU output; the rest are unchanged | no change |
-| The full Caffe VGG16 under Torch7's rules, in the Lua's order, against the authors' 62 maps | about 1e-6 (Exp 2: 9.0e-7, Exp 3: 1.5e-6, Exp 1: 1.2e-6) | 26%, 20%, 6.7% off |
-
-**The lab's own later code builds the networks separately.** `kreimanlab/HumanIntentionInferenceZeroShot`, the next Lua project, was first committed on 2018-07-31, after IVSN's April 2018 code. In all three of its scripts (`torchMM/MMInferArray.lua:56`, `MMInferNaturalDesign.lua:56`, `MMFixationDistArray.lua:42`) it uses `model_target=model_stimuli:clone('weight','bias')`, which shares the weights but not the buffers. This was present from its first commit.
-
-That is consistent with the pattern being recognised and avoided, though the commit gives no reason. `VisualSearchZeroShot` itself was never changed: its 2018-06-22 commit added the natural-design script with the same shared construction, and later commits touch only data and the README.
-
-The other descendants do not bear on this:
-- `kreimanlab/RefixationModel` (2020) uses a single PyTorch VGG16 and cosine similarity.
-- `kreimanlab/VisualSearchAsymmetry` (eccNET, 2021) is TensorFlow.
-- The upstream PyTorch port of IVSN (`IVSN_natural.ipynb`) also passes one `model_vgg`'s layers to both branches, which is harmless in PyTorch.
+Emulating this reproduces all 62 raw maps the authors distribute to about 1e-6; without it they are 6.5-26% off. A separate test reproduces the same maps from Torch7's buffer rules alone, with no explicit copy. The lab's next Lua project builds its target network with separate buffers. **The evidence (source lines, tests, the lab's later code) is in [docs/overwrite.md](docs/overwrite.md).**
 
 `ivsn_pipeline.CONFIG` has `overwrite=True` for all three experiments; `overwrite=False` turns it off. Both sets of results are kept:
 - **With the overwrite** (`*_origcode_overwrite.pkl`, `*_origcode_jpeg_overwrite.pkl`) is the faithful reproduction of the published figures.
@@ -126,7 +92,7 @@ Under the finer measurement the ranking of the runs without the overwrite is unc
 | Published | 0.016 | 0.042 | 0.124 | 0.170 | 0.307 | 0.580 | 0.659 | 0.762 |
 | Chance (published, digitised) | 0.021 | 0.021 | 0.050 | 0.091 | 0.241 | 0.411 | 0.580 | 0.680 |
 
-Maximum difference from the published curves: humans 0.011; IVSN 0.026 with the original code (fixation 32; only fixations 31-32 differ by more than 0.02) and 0.102 as the method describes it (fixation 29). Mean fixations over images found within 80: 29.06 ± 21.67 with the original code, 31.10 ± 21.92 as described (published 29.0 ± 21.6). On the paper's example (`cropped_2_5`, Figure 5a) IVSN finds Waldo in 9 fixations with the original code, as published, and 8 as described (see Per-image instability). Humans are the 15 `_oracle` files over all 134 trials, with the centre column dropped, as for Figure 4e. IVSN uses a 100 px inhibition window (Methods). The published curves were read from the vector graphics of the paper PDF (`fig5e_digitised.py`).
+Maximum difference from the published curves: humans 0.011; IVSN 0.026 with the original code (fixation 32; only fixations 31-32 differ by more than 0.02) and 0.102 as the method describes it (fixation 29). Mean fixations over images found within 80: 29.06 ± 21.67 with the original code, 31.10 ± 21.92 as described (published 29.0 ± 21.6). On the paper's example (`cropped_2_5`, Figure 5a) IVSN finds Waldo in 9 fixations with the original code, as published, and 8 as described (see [Per-image instability](#per-image-instability)). Humans are the 15 `_oracle` files over all 134 trials, with the centre column dropped, as for Figure 4e. IVSN uses a 100 px inhibition window (Methods). The published curves were read from the vector graphics of the paper PDF (`fig5e_digitised.py`).
 
 ### Supplementary Figure 12C-D — humans with and without the oracle
 
@@ -139,31 +105,17 @@ Max |diff| from the published curves. The curve without the oracle is the plain 
 
 ### Figure 6 — scanpath similarity (within, between, IVSN; chance and model variants not done)
 
-**Method:**
-- Scoring and averaging:
-  - Needleman–Wunsch with match 1, mismatch 0, gap 0, divided by the longer sequence. This reproduces the Supplementary Figure 6 examples.
-  - The first fixation is kept, because that matches Supplementary Figure 8D.
-  - The score is a curve over sequence length; a bar is its mean over length. This is the Figure 6 averaging: the published Figure 6a bars equal the means of the S8D curves.
-- Letters:
-  - Experiment 1: the six object locations.
-  - Experiments 2 and 3: per-image mean-shift clusters of all human fixations.
-- Human scanpaths:
-  - Experiment 1: the files as they are. Its `_oracle` and plain files are identical, so the authors never cut those sequences.
-  - Experiments 2 and 3: the `_oracle` files, cut at the find, like IVSN's scanpaths and like the files behind Figures 4e and 5e.
+| | Within | Between | IVSN | Status |
+|---|---|---|---|---|
+| Exp 1, published | 0.499 | 0.444 | 0.400 | |
+| Exp 1, here (six slots) | 0.495 | 0.432 | 0.395 | **reproduces**; every S8D point within 0.024 |
+| Exp 2, published | 0.403 | 0.381 | 0.280 | |
+| Exp 2, mean-shift letters | meets at 140 px | meets at 124 px | meets at 185 px | no single bandwidth fits; within/between order reversed |
+| Exp 3, published | 0.380 | 0.337 | 0.268 | |
+| Exp 3, mean-shift letters | meets at 147 px | meets at 139 px | meets at 201 px | no single bandwidth fits |
+| Exp 3, ScanMatch 12 × 8, threshold 3.5 | 0.370 | 0.335 | 0.269 | all three within 0.010 with no free parameter; not adopted (see docs) |
 
-**Results:**
-- **Experiment 1 reproduces.** Bars 0.495 / 0.432 / 0.395 against 0.499 / 0.444 / 0.400. Every S8D point is within 0.024. IVSN is the headline run (original code); without the overwrite its bar is 0.396.
-- **Experiments 2 and 3 do not, with mean-shift letters.** No source gives the bandwidth. The human bars meet the published values at 124-147 px, IVSN at 185-201 px (178-201 px without the overwrite), so no single bandwidth fits. The overwrite does not close the gap.
-- **For scale:** ref 53's threshold rule, 2 SD of the human saccade amplitudes, gives 360-379 px (Experiment 2) and 323-330 px (Experiment 3), well above both ranges. A ScanMatch threshold and a mean-shift bandwidth are different quantities, so this is a comparison of scale, not a test.
-- **Experiment 2's within/between order is reversed** between 100 and 250 px.
-- **ScanMatch quantisation (ref 53).** This uses a 12 × 8 grid, substitution = threshold − distance between bins, and gap 0, each checked against the toolbox code.
-  - **Experiment 3 with the toolbox default threshold, 3.5, matches all three bars with no free parameter:** 0.370 / 0.335 / 0.269 against 0.380 / 0.337 / 0.268, and every S8F point within 0.024. With ref 53's own threshold rule (3.01 bins) all three are 0.026-0.038 low.
-  - **Experiment 2 does not match.** At 3.5 the bars are 0.394 / 0.397 / 0.306 against 0.403 / 0.381 / 0.280. IVSN runs up to 0.079 above S8E at long lengths, and the within/between order is still reversed.
-  - **Experiment 1 is unchanged.** Its slots are at least 4.24 bins apart, so ScanMatch gives only exact matches credit there.
-  - **Chance under ScanMatch is 0.24-0.26, against the published 0.006 and 0.017, and it rises with length.** That would put IVSN barely above chance, against the paper's p < 10^-15. So the published chance bars at least were not computed this way.
-- **Chance is not reproduced.** The published curve falls with length. Every model tested here (random slot order, uniform locations, shuffled images) rises.
-
-Earlier Figure 6 numbers in this repository are void. They averaged in the wrong order, dropped the first fixation and, for Experiment 1, cut the sequences at the find. See `fig6_similarity.ipynb`; the figure is `results/fig6_scanpath_similarity.png`.
+Chance is not reproduced. No source gives the mean-shift bandwidth. ScanMatch fits Experiment 3 but not Experiment 2, and it puts chance at 0.24-0.26 against the published 0.006 and 0.017. **Method, bandwidth sweeps, ScanMatch and chance: [docs/fig6_scanpath_similarity.md](docs/fig6_scanpath_similarity.md).**
 
 ### Superseded model numbers
 
@@ -184,15 +136,7 @@ Earlier versions of these results imitated the original code incompletely. **The
 
 ### Per-image instability
 
-Three measurements show that IVSN's per-image results move with small changes to the input or the weights:
-
-- **Experiment 1:** 207 of the 300 arrays give the target a different rank under the two weight sets (torchvision and Caffe), while the two curves stay within 0.023 and 0.013 of the published one.
-- **Experiment 2:** the tile JPEG round-trip changes the fixation count on 122 of the 240 natural-design images, while the curve moves by at most 0.029.
-- **Experiment 3:** the same JPEG round-trip changes the count on 63 of the 67 Waldo images, while the curve moves by at most 0.060.
-- **The overwrite** changes the target's rank on 24 of 300 arrays, and the fixation count on 104 of 240 natural-design and 57 of 67 Waldo images.
-
-**The aggregate curves reproduce; per-image behaviour does not.** A replication can match the published cumulative curves without matching the paper's fixation count on any one image.
-Figure 5a's example (`cropped_2_5`) shows this: without the overwrite the count is 9 without the JPEG round-trip and 8 with it, against the paper's 9; with the overwrite it is 9. Single-image counts, including the paper's two examples (4b and 5a), should therefore not be used to choose between configurations.
+**The aggregate curves reproduce; per-image behaviour does not.** Small changes to the input move single-image counts: the tile JPEG round-trip changes the count on 122 of 240 natural-design and 63 of 67 Waldo images, and the overwrite on 104 and 57, while the curves move by at most 0.029-0.060. So single-image counts, including the paper's two examples (4b and 5a), are not used to choose between configurations. Details: [docs/methodology.md](docs/methodology.md#per-image-instability).
 
 ### Figures 3d, 4d, 5d — first-fixation reaction time
 
@@ -213,7 +157,7 @@ codes/
   run_pipeline.py                  Writes or verifies its results: *_origcode_jpeg_overwrite.pkl
                                    (Exp 1: IVSN_rank_origcode_overwrite.pkl), the original code;
                                    with `nooverwrite`, *_origcode_jpeg.pkl, the method as described.
-  test_shared_buffer.py            Tests the Lua's shared-buffer overwrite under Torch7's rules.
+  config.py                        Global constants: dataset paths, display size, external resources.
   exp1_arrays.ipynb                Figures 3a, 3b, 3c, 3e. Loads saved results.
   first_fixation_rt.ipynb          Figures 3d, 4d, 5d. All three experiments.
   exp2_naturaldesign_ivsn.ipynb    Figures 4a, 4b, 4c and the IVSN Figure 4e curve.
@@ -244,6 +188,8 @@ codes/
   utils.py                         Upstream shared helpers.
   naturaldesign/naturaldesign.py   Experiment 2 dataset loader.
   dataset/                         Stimuli and psychophysics. Not versioned.
+tests/                             pytest suite; tests are named as sentences (see Run).
+docs/                              Derivations and evidence behind the README's tables.
 results/
   Array/ NaturalDesign/ Waldo/     Figures. PNGs, IVSN_res_myrun.pkl and the IVSN
                                    outputs below are versioned. Large .pkl files are not.
@@ -271,6 +217,29 @@ Tested with Python 3.12.14 and PyTorch 2.14.0 on Apple Silicon. Experiment 1 run
 
 Run `codes/run_pipeline.py` from `codes/` to regenerate or verify the headline IVSN results (needs the Caffe weights). Run `codes/exp1_arrays.ipynb` for Figures 3a, 3b, 3c and 3e. Run `codes/first_fixation_rt.ipynb` for Figures 3d, 4d and 5d. Run `codes/exp2_naturaldesign_ivsn.ipynb` for Figures 4a, 4b, 4c and the IVSN Figure 4e curve. It loads the committed IVSN outputs, or reruns IVSN if they are missing; the attention-map panels need the Caffe weights. Run `codes/exp3_waldo.ipynb` for Figures 5a, 5b, 5c and 5e. Run `codes/exp2_naturaldesign.ipynb` for the human Figure 4e curve; it loads the committed lab-notebook run `IVSN_res_myrun.pkl`, which upstream `codes/IVSN_natural.ipynb` produced. Notebooks change into `codes/` if not already there, so they run from either the repository root or `codes/`.
 
+### Tests
+
+From the repository root:
+
+```
+python -m pytest tests                                          # about 20 s
+python -m pytest tests --runslow -k reproduces_committed        # about 15 min: reruns the pipeline without the overwrite
+```
+
+A fresh clone runs what it can and skips the rest, with the reason:
+- `needs_dataset`: the dataset under `codes/dataset/`.
+- `needs_caffe`: the Caffe weights (`config.CAFFEMODEL`, or the `CAFFE_VGG16` environment variable).
+- `needs_authors_repo`: a clone of kreimanlab/VisualSearchZeroShot (`config.VSZS`, or `VSZS`).
+- `slow`: skipped unless `--runslow` is given.
+
+The tests cover:
+- the overwrite mechanism under Torch7's buffer rules;
+- the ScanMatch grid, substitution matrix and alignment against the toolbox;
+- the Supplementary Figure 6 examples;
+- the committed headline results against the published values;
+- the human Figure 4e curve;
+- the config values and aliases.
+
 ### Commit hook
 
 `.git/hooks/commit-msg` rejects a commit message with an AI attribution line: a `Co-Authored-By:` trailer naming Claude, or a `Generated with … Claude` footer, optionally preceded by an emoji or other symbols. Matching is anchored to line starts and case-insensitive, and `#` comment lines are ignored. A message that merely mentions the word passes. Git does not version hooks, so after a fresh clone reinstall it:
@@ -289,51 +258,30 @@ HOOK
 chmod +x .git/hooks/commit-msg
 ```
 
-## Methodology: configurations chosen by source, not by fit
+## Documentation
 
-Each setting in the table below is taken from the paper's Methods or the authors' original scripts, not from whichever version fits the published curves best. The fits cannot separate the candidates, as the Experiment 2 results (Figure 4e, max |diff| from the published IVSN curve) show.
+| File | Contents |
+|---|---|
+| [docs/overwrite.md](docs/overwrite.md) | The Lua's shared-buffer overwrite: source lines, the 62-map check, the mechanism test, the lab's later code |
+| [docs/model_configuration.md](docs/model_configuration.md) | Every pipeline setting per experiment, with file and line in the authors' scripts; pathways; Experiment 1 scoring |
+| [docs/methodology.md](docs/methodology.md) | Why configurations are chosen by source, not by fit; per-image instability |
+| [docs/fig6_scanpath_similarity.md](docs/fig6_scanpath_similarity.md) | Figure 6 method, bandwidth sweeps, ScanMatch, chance |
+| [docs/dataset_findings.md](docs/dataset_findings.md) | Undocumented properties of the distributed dataset |
 
-- **The comparison between a forced first fixation at the centre and none changed sign three times:**
-  - with torchvision weights, read at 7 fixations, the forced centre fit better (0.036 against 0.061);
-  - with the authors' Caffe weights, at 7 fixations, no centre fit better (0.028 against 0.035);
-  - with Caffe weights, read at all 30 fixations, the forced centre fit better again (0.047 against 0.050).
+## Not verified
 
-  The Caffe margins, 0.007 and 0.003, are the ones that flip. Both are smaller than the 0.013 by which the 7-point reading understated the headline's own error (0.031 against 0.044). They are also smaller than the 0.029 by which one faithful preprocessing step, the tile JPEG round-trip, moves the curve.
-- **The best-fitting run overall is torchvision with a forced centre, at 0.043.** That is 0.001 better than the faithful headline (0.044), although it uses neither the paper's weights nor its centre behaviour: the Methods describe no centre fixation, and `visAttentionMap_naturaldesign.m` takes the first attention maximum as fixation 1.
-
-**Conclusion: these fits cannot adjudicate between configurations, so the Methods and the original code do.** Every setting is chosen by its source, with file and line. A curve that fits worse is reported as it is, as for Figure 5e (0.102, against 0.073 from a superseded run with a resize bug).
-
-## Model configuration
-
-All three experiments use `codes/ivsn_pipeline.py`, configured per experiment (`CONFIG`) from the authors' original scripts, with the file and line for each setting:
-
-| Detail | Exp 1 | Exp 2 | Exp 3 |
-|---|---|---|---|
-| Padding 1 on the 1×1 convolution (16×16 map per 224 input) | `IVSNtopdown_30_31_array.lua:50` | `…naturaldesign.lua:55` | `…waldo.lua:55` |
-| Torch7 `image.scale` for target and search input | `…array.lua:78, 83` | `…naturaldesign.lua:83, 95` | `…waldo.lua:83, 94` |
-| MATLAB bicubic map resize | `visAttentionMap_array.m:8` | `visAttentionMap_naturaldesign.m:61` | `visAttentionMap_waldo.m:61` |
-| Resize to 1028×1280, then 224×224 tiles | absent: whole array to 224 | `PreprocessNaturalDesign.m:13, 16` | `PreprocessWaldoImage.m:13, 16` |
-| Tiles written to JPEG (quality 75) and read back | absent: no tiles | `PreprocessNaturalDesign.m:15` | `PreprocessWaldoImage.m:15` |
-| Input colour | grey | grey | colour |
-| Inhibition window | slots | 200 px | 100 px |
-| Shared-buffer overwrite (on by default; `overwrite=False` for the method as described) | `…array.lua:36-43, 91, 94` | `…naturaldesign.lua:37-47, 105, 106` | `…waldo.lua:37-47, 104, 105` |
-
-All use the authors' Caffe VGG16 weights with the original Lua preprocessing. Torch7's default `bilinear` scaling area-averages when shrinking and interpolates (corner-aligned) when enlarging, in floating point. Experiment 1's pathways:
-
-| Pathway | Input | Layers | Output |
-|---|---|---|---|
-| Search | 224×224 | `features[:30]` → relu5_3 | 14×14×512 (16×16 after the padded 1×1 convolution) |
-| Target | 28×28 | `features[:31]` → pool5 | 1×1×512 |
-
-The target's 1×1×512 output has exactly the shape of a `Conv2d(512, 1, kernel_size=1)` weight and is assigned directly as the kernel. The convolution computes, at each spatial position, the inner product between the local scene descriptor and the target descriptor.
-
-`ceil_mode = True` must be set on every `MaxPool2d` before any forward pass. MatConvNet rounds pooling output sizes up, PyTorch rounds down. For a 28×28 target the two diverge at pool3: ceiling gives 28→14→7→4→2→1, floor gives 28→14→7→3→1→0 and PyTorch raises `Calculated output size: (512x0x0)`. The condition is irrelevant at 512/32, where divisions are exact, which is why the upstream natural-design notebook runs without it.
-
-Experiment 2 uses the same two pathways. The search image is resized to 1028×1280 and cut into 224×224 tiles, 30 in all. The edge tiles are smaller and are scaled up to 224. Each tile's attention map is upsampled and the maps are stitched back together. This follows the Methods and the original code. Search uses winner-take-all with infinite inhibition of return in a 200 px window. A find is a window that overlaps the target's bounding box. There is no forced first fixation at the centre: the Methods describe none, and the original `visAttentionMap_naturaldesign.m` takes the first attention maximum as fixation 1. The torchvision weights and the earlier pipeline are kept as superseded comparisons.
-
-### Scoring in Experiment 1
-
-The human measure counts object visits, capped at six, so the model is scored to match. Resize the attention map to 756×676, take the peak within each of the six slot boxes, rank the slots, and take the rank of the target slot as the fixation count. No central starting fixation is forced, because an array's centre is empty and the published IVSN curve starts at 0.32, well above the 1/6 chance level. This is a design decision, not something the paper states.
+| Item | Status |
+|---|---|
+| The overwrite mechanism on real Torch7 | The test emulates Torch7's buffer rules in PyTorch, as read from the Torch7, nn and loadcaffe sources. It reproduces the authors' 62 maps, but it was never run on Torch7 itself, which is not installed. |
+| Figure 6 chance bars | Not reproduced. The published curve falls with length (Experiment 1: 0.039 to 0.008). Every model tested rises: random slot order, uniform locations, shuffled images, and ScanMatch scoring. |
+| Figure 6 quantisation, Experiments 2 and 3 | Undetermined. The Methods describe mean-shift clusters, but no source gives the bandwidth, and no single bandwidth fits all three bars. ScanMatch fits Experiment 3 but not Experiment 2. |
+| Figure 6, Experiment 2 within/between order | Reversed (between above within, 100-250 px; published within +0.022). |
+| Figure 6, the ten model variants | Not run. |
+| Supplementary Figure 12C-D thin curves | A pixel reading of a raster image, not vector values. |
+| Figure 3a/3b example | Chosen by rule (the first array IVSN finds on its 3rd fixation); it is not the paper's example. |
+| Per-image fixation counts | Do not reproduce; only the aggregate curves do (see [Per-image instability](#per-image-instability)). |
+| Figure 4d mean | 27 ms low, cause unknown (see [Known discrepancies](#known-discrepancies)). |
+| Dataset paths in the notebooks | The notebooks hard-code their dataset paths independently of `codes/config.py`. This is deliberate, so the notebooks stay as they are, but a change to `config.py` does not reach them. |
 
 ## Changes to upstream code
 
@@ -349,29 +297,13 @@ Five compatibility changes were required before the upstream notebook would run.
 
 Run `git diff main -- codes/utils.py codes/naturaldesign/` to see the first four.
 
-## Findings about the distributed dataset
-
-Undocumented upstream, and established here.
-
-**Subject selection.** The paper reports 15 subjects per experiment. The data holds 15, 16 and 17 files. The published set is those with an `_oracle` file: arrays 15 of 15, natural design 15 of 16 excluding `subj01-mm`, Waldo 15 of 17 excluding `subj01-mm` and `subj17-ni`. The rule was derived from the natural-design `valid_paths_zhiwei` folder and applied unchanged to the others.
-
-**Trial ordering differs between files, including within the same `.mat`.** Array `scoremat` rows are in image order. Natural-design and Waldo `FixData` rows are in shuffled presentation order, mapped back through `naturaldesign_seq.mat` and `array_seq.mat`. Pairing them incorrectly gives 19 per cent agreement against 99.7 per cent when correct. Always test the ordering.
-
-**Array slot geometry is not in `readgt.m`.** That script loads `../psy/exp.mat`, which is absent from the download. The six positions were recovered by template matching across all 300 arrays, with match scores at or above 0.978: 156×156 boxes in a 676×756 image, hexagon, clockwise from lower-left, with the slot index equal to `find(arraycate == targetcate)`.
-
-**Infinite inhibition of return is the default, not an option.** `searchProcess` in `utils.py` writes zeros into the window around each fixation and nothing restores them.
-
-**A find is decided by window overlap, not by the fixation pixel.** The window size therefore serves as both suppression radius and hit tolerance.
-
-**The original MATLAB repository cannot produce Figure 3 on its own.** It computes attention maps only, with no winner-take-all, inhibition of return, fixation counting or target test.
-
 ## Known discrepancies
 
-**Figures 4e and 5e, IVSN, 0.044 and 0.102 from the published curves.** The pipeline follows the original scripts. The published Figure 5e IVSN curve has error bars and is not a multiple of 1/67, so it is not a single deterministic pass, which bounds how closely one run can match it.
+**Figures 4e and 5e, IVSN, 0.026 and 0.026 from the published curves** with the original code (0.044 and 0.102 for the method as described). The pipeline follows the original scripts. The published Figure 5e IVSN curve has error bars and is not a multiple of 1/67, so it is not a single deterministic pass, which bounds how closely one run can match it.
 
 **Figure 4d, mean 27 ms low.** The standard deviation matches to 0.2 ms and the distribution peak matches, so the measured quantity is right. A shift with the spread preserved suggests a constant offset or a different trial set. No filter tested moved it by more than 5 ms.
 
-**The lab-notebook Experiment 2 run is the PyTorch port's configuration, kept as a comparison.** The upstream notebook passes the target through `features[:30]` at 32×32, giving a 2×2×512 modulation kernel rather than the paper's 1×1×512 from pool5. It also resizes the search image whole to 512×512 rather than tiling at 224×224. It forces IVSN's first fixation to the centre and counts it as fixation 1, while the human centre is fixation 0 and is dropped. That asymmetry is a property of the port, not of the paper. This run fits Figure 4e within 0.072. The headline fits within 0.044 (both over all 30 fixations).
+**The lab-notebook Experiment 2 run is the PyTorch port's configuration, kept as a comparison.** The upstream notebook passes the target through `features[:30]` at 32×32, giving a 2×2×512 modulation kernel rather than the paper's 1×1×512 from pool5. It also resizes the search image whole to 512×512 rather than tiling at 224×224. It forces IVSN's first fixation to the centre and counts it as fixation 1, while the human centre is fixation 0 and is dropped. That asymmetry is a property of the port, not of the paper. This run fits Figure 4e within 0.072. The headline fits within 0.026 (both over all 30 fixations).
 
 **Experiment 2 human trial selection does not reconcile.** Three defensible definitions over the 15 oracle subjects give 8.56 ± 1.16, 8.84 ± 1.16 and 6.10 ± 0.80 fixations. The paper quotes 6.2 ± 0.7, but its plotted curve appears to correspond to a different selection.
 

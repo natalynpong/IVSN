@@ -1,7 +1,12 @@
 """Published Figure 6 (scanpath similarity score) values, read from the paper PDF vectors by digitise_fig6.py.
 
-Figure 6 bars: within-subject, between-subject, IVSN-human, chance-human and ten model variants, for
-Experiment 1 (first 6 fixations), 2 (30) and 3 (80). Each value is (mean, SEM over 15 subjects), good to about 0.002.
+* ``published[exp][name]``: the Figure 6 bars, within-subject, between-subject, IVSN-human, chance-human
+  and ten model variants, for Experiment 1 (first 6 fixations), 2 (30) and 3 (80). Each value is
+  (mean, SEM over 15 subjects), from the PDF's vectors, good to about 0.002.
+* ``s8d_exp1``, ``s8e_exp2`` (lengths ``s8e_len``), ``s8f_exp3`` (``s8f_len``): the Supplementary Figure 8D-F
+  curves, score against sequence length. These are a raster reading (supplementary PDF, page 26), good to
+  about 0.005, and 0.01 where the within- and between-subject curves overlap. S8E/F chance curves are not
+  read. A Figure 6 bar equals the mean of its S8 curve over length.
 """
 # name: (mean, SEM over 15 subjects)
 published = {

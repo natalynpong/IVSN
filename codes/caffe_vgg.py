@@ -21,9 +21,7 @@ import numpy as np
 import torch
 from torchvision import models
 
-CAFFEMODEL = os.environ.get(
-    "CAFFE_VGG16", os.path.expanduser("~/fyp/reference/caffevgg16/VGG_ILSVRC_16_layers.caffemodel"))
-CAFFE_URL = "https://drive.google.com/open?id=1AEJse0liaT8uJoLmImqhyJN2y2_6mDsJ"
+from config import CAFFEMODEL, CAFFE_URL     # the weights' location and download link (config.py)
 MEAN_BGR = torch.tensor([103.939, 116.779, 123.68]).view(3, 1, 1)
 
 

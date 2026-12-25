@@ -1,8 +1,22 @@
-"""Caffe VGG16 + Lua preprocessing vs torchvision, on Experiment 1 and Experiment 2.
+"""Experiment 1 geometry, network construction and result-file helpers; and the superseded weight-set runs.
 
-Exp 1: the exp1_arrays.ipynb pipeline (224 search, 28 target, rank 6 slots by peak attention).
-Exp 2: exp2_paper_config.py (30 tiles of 224, 28 target, 200 px IOR, bbox oracle), both centre variants.
-Only the weights and the input preprocessing change. Run from codes/. New result files only.
+Used by the current pipeline (ivsn_pipeline.py, run_pipeline.py, scanpath_similarity.py):
+* ``build(kind)``: the search (features[:30], relu5_3) and target (features[:31], pool5) networks with
+  their input transform, for kind "caffe" (the authors' weights, Lua preprocessing: BGR, x256, mean
+  subtracted) or "torchvision" (ImageNet normalisation).
+* Experiment 1 geometry, recovered from the arrays (README, docs/dataset_findings.md): the array image is
+  ``IMG_W`` x ``IMG_H`` = 676 x 756 px; ``BOXES`` are the six 156 x 156 px object slots, (x0, y0, x1, y1)
+  inclusive, clockwise from lower-left. ``target_slots()``: the target's slot in each of the 300 arrays,
+  1-based, = find(arraycate == targetcate) in psy/array.mat.
+* ``save_or_verify(obj, path)``: writes a new result file; if it exists, asserts the rerun reproduces it
+  exactly (==) and leaves it unchanged. Result files are never overwritten.
+
+Superseded (kept for the record, not alternatives; see the README, "Superseded model numbers"):
+* ``exp1(kind)``: Experiment 1 with PIL bilinear resizing, no padding, bilinear map; ranks the six slots
+  by peak attention. ``exp2(kind)``: exp2_paper_config.py's pipeline (30 tiles of 224, 28 target, 200 px
+  inhibition, bbox oracle), both centre variants. Only the weights and the input preprocessing change.
+
+Run from codes/. ``python run_caffe.py`` writes new result files only.
 """
 import os, pickle, sys
 import numpy as np
@@ -39,7 +53,8 @@ def gray(path, size=None):
 
 
 # ---------------- Experiment 1 ----------------
-ARR = "dataset/datasets/array/"
+import config
+ARR = config.ARR                # dataset location (config.py)
 IMG_W, IMG_H = 676, 756
 BOXES = {1: (0, 450, 155, 605), 2: (0, 150, 155, 305), 3: (260, 0, 415, 155),
          4: (520, 150, 675, 305), 5: (520, 450, 675, 605), 6: (260, 600, 415, 755)}

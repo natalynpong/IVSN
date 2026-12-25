@@ -21,6 +21,12 @@ Definition used (Methods, "Comparisons of fixation patterns", and Supplementary 
   0.497 / 0.443 / 0.399 / 0.024 against 0.499 / 0.444 / 0.400 / 0.024). The lab's later code
   (fcn_MMevalSSAcrossTime.m) averages the other way round; that gave bars 0.15 too low.
 
+ScanMatch mode (``bars_scanmatch``; ref 53, Cristino et al. 2010), Experiments 2-3, tested but not
+adopted: letters are the cells of a 12 x 8 grid on the 1024 x 768 ScanMatch screen; substitution =
+threshold - Euclidean distance between cells (in cells); Needleman-Wunsch with gap 0; score / (max
+substitution * longer length). Every other rule is as above. See the section below and
+docs/fig6_scanpath_similarity.md.
+
 Letters for fixations that are not human (IVSN, chance): `assign="nearest"` gives the nearest cluster
 centre's letter; `assign="within"` gives it only within the bandwidth (Experiment 1: inside the slot's
 box), otherwise a letter that matches nothing.
@@ -111,7 +117,9 @@ def pair_scores(A, B, N_):
 # is "2 standard deviations of all the saccade amplitudes in a particular experiment" in bin units
 # (toolbox: 2 * std(amplitude px) / (Xres / Xbin)). Gap 0 in all its experiments. Score: NW score /
 # (max(SubMatrix) * length of the longer sequence).
-SM_XRES, SM_YRES, IMG_W, IMG_H = 1024, 768, 1280, 1024
+import config
+SM_XRES, SM_YRES = 1024, 768                    # ScanMatch's screen (ScanMatch_Struct.m)
+IMG_W, IMG_H = config.IMG_W, config.IMG_H
 
 
 def sm_mask(xbin=12, ybin=8, X=SM_XRES, Y=SM_YRES):

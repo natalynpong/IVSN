@@ -30,9 +30,10 @@ import torch.nn.functional as F
 from PIL import Image
 from torchvision import models, transforms
 
-ND = "dataset/naturaldesign/"
+import config
+ND = config.ND                  # dataset location (config.py)
 OUT = "../results/NaturalDesign/"
-H, W = 1024, 1280
+H, W = config.IMG_H, config.IMG_W
 TILE, TGT, WIN, MAXFIX = 224, 28, 200, 999
 
 torch.set_grad_enabled(False)
