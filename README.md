@@ -262,7 +262,7 @@ Download the three parts linked from the [original repository](https://github.co
 ### Install
 
 ```
-pip install torch torchvision numpy scipy matplotlib pillow pandas opencv-python adjustText
+pip install torch torchvision numpy scipy matplotlib pillow pandas opencv-python adjustText pytest
 ```
 
 Tested with Python 3.12.14 and PyTorch 2.14.0 on Apple Silicon. Experiment 1 runs on CPU. Nothing is moved to MPS or CUDA.
@@ -273,15 +273,18 @@ Run `codes/run_pipeline.py` from `codes/` to regenerate or verify the headline I
 
 ### Commit hook
 
-`.git/hooks/commit-msg` rejects any commit message containing `Co-Authored-By` or `Claude` (case-insensitive; `#` comment lines are ignored). Git does not version hooks, so after a fresh clone reinstall it:
+`.git/hooks/commit-msg` rejects a commit message with an AI attribution line: a `Co-Authored-By:` trailer naming Claude, or a `Generated with … Claude` footer, optionally preceded by an emoji or other symbols. Matching is anchored to line starts and case-insensitive, and `#` comment lines are ignored. A message that merely mentions the word passes. Git does not version hooks, so after a fresh clone reinstall it:
 
 ```sh
 cat > .git/hooks/commit-msg <<'HOOK'
 #!/bin/sh
-if grep -v '^#' "$1" | grep -qiE 'co-authored-by|claude'; then
-    echo "commit-msg hook: message contains 'Co-Authored-By' or 'Claude'; commit rejected." >&2
+PAT='^(co-authored-by:.*claude|[^[:alnum:]]*generated with.*claude)'
+if grep -v '^#' "$1" | grep -qiE "$PAT"; then
+    echo "commit-msg hook: attribution line found; commit rejected." >&2
+    grep -v '^#' "$1" | grep -niE "$PAT" >&2
     exit 1
 fi
+exit 0
 HOOK
 chmod +x .git/hooks/commit-msg
 ```
