@@ -40,7 +40,8 @@ from PIL import Image
 import exp2_paper_config as P
 import run_caffe as RC
 
-WD = "dataset/datasets/waldo/"
+import config
+WD = config.WD                  # dataset location (config.py)
 OUT = "../results/Waldo/"
 H, W, TILE, TGT, WIN = P.H, P.W, P.TILE, P.TGT, 100
 KEEP = 80                       # fixations kept per scanpath (the human files hold up to 80)

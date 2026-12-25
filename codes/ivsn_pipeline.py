@@ -36,9 +36,11 @@ import torch
 import torch.nn.functional as F
 from PIL import Image
 
+import config
 import run_caffe as RC
 
-H, W, ROWS, TILE, TGT = 1024, 1280, 1028, 224, 28
+H, W = config.IMG_H, config.IMG_W
+ROWS, TILE, TGT = 1028, 224, 28
 torch.set_grad_enabled(False)
 
 L_ARR, L_ND, L_W = "IVSNtopdown_30_31_array.lua", "IVSNtopdown_30_31_naturaldesign.lua", "IVSNtopdown_30_31_waldo.lua"
@@ -240,7 +242,7 @@ def exp1(net=None, **override):
     return {"rank": rank, "order": order}
 
 
-ND = "dataset/naturaldesign/"
+ND = config.ND                  # dataset location (config.py)
 
 
 def exp2_map(net, n, **override):
