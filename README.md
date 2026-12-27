@@ -121,7 +121,7 @@ Chance is not reproduced. No source gives the mean-shift bandwidth. ScanMatch fi
 
 Earlier versions of these results imitated the original code incompletely. **They are superseded, not alternatives**, and are kept here for the record. The last two columns are both results: the original code, which reproduces the published figures, and the method as the Methods describe it (see above).
 
-| | Earlier headline | `2d7bb2e` pipeline | Original code, no JPEG round-trip | Method as described (result) | **Original code (headline)** |
+| | Earlier headline | `b2a6541` pipeline | Original code, no JPEG round-trip | Method as described (result) | **Original code (headline)** |
 |---|---|---|---|---|
 | 3e, max \|diff\| | 0.013 (Caffe; torchvision 0.023) | 0.040 | 0.007 (no tiles, so no JPEG step) | 0.007 | **0.007** |
 | 4e, max \|diff\| (all 30 fixations) | 0.050 (7-point: 0.028) | 0.049 (0.048) | 0.046 (0.035) | 0.044 (0.031) | **0.026** |
@@ -130,7 +130,7 @@ Earlier versions of these results imitated the original code incompletely. **The
 | 5a, fixations on `cropped_2_5` (published 9) | 11 | 11 | 9 | 8 | **9** |
 
 - The earlier Experiment 1 and 2 headlines left out three details the original scripts contain: padding 1 on the 1×1 convolution, Torch7's `image.scale` for inputs with MATLAB's bicubic map resize, and (Experiment 2) resizing to 1028 rows before tiling.
-- The `2d7bb2e` pipeline and the earlier Experiment 3 headline added them, but **imitated Torch7's resize incorrectly: they interpolated when shrinking and rounded to 8 bits.** Torch7's default `bilinear` mode area-averages when shrinking and works in floating point (`image.c`, `Main_scaleLinear_rowcol`). **The 0.073 reported earlier for Figure 5e came from that bug.**
+- The `b2a6541` pipeline and the earlier Experiment 3 headline added them, but **imitated Torch7's resize incorrectly: they interpolated when shrinking and rounded to 8 bits.** Torch7's default `bilinear` mode area-averages when shrinking and works in floating point (`image.c`, `Main_scaleLinear_rowcol`). **The 0.073 reported earlier for Figure 5e came from that bug.**
 - The no-JPEG column omits a step of the original code: `Preprocess*.m:15` writes each tile as a JPEG (MATLAB's default quality 75) that the Lua then reads. PIL at quality 75 reproduces the authors' distributed tiles (`choppednaturaldesign/`, `choppedwaldo/`) to a mean pixel difference of 0.00 (grey) / 0.02 (colour), against 1.5-5.2 without the round-trip. Experiment 1 writes no tiles, so it is unchanged.
 - Without the overwrite, the method as described fits 5e less closely than the superseded runs. The curve fits are reported as they are, not used to choose: the configuration is set by the original scripts, and the overwrite was adopted because it reproduces the authors' raw maps, not because it improves the curves.
 

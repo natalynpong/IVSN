@@ -8,8 +8,8 @@ Run from codes/.
     This reproduces the original code (and the authors' distributed maps to about 1e-6).
   python run_pipeline.py nooverwrite  overwrite=False, the method as described in the Methods:
       ../results/Array/IVSN_rank_origcode.pkl, ../results/{NaturalDesign,Waldo}/IVSN_{res,scanpath}_origcode_jpeg.pkl
-  python run_pipeline.py nojpeg       overwrite=False and tile_jpeg=None: the *_origcode.pkl files (commit 0daf8e3)
-The *_pipeline.pkl files (commit 2d7bb2e) came from an earlier version whose Torch7 emulation
+  python run_pipeline.py nojpeg       overwrite=False and tile_jpeg=None: the *_origcode.pkl files (commit e61c95f)
+The *_pipeline.pkl files (commit b2a6541) came from an earlier version whose Torch7 emulation
 interpolated when shrinking instead of area-averaging; they are kept for the record.
 """
 import sys
