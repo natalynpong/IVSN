@@ -3,7 +3,7 @@
 [![Python](https://img.shields.io/badge/Python-3.12-blue.svg)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.14.0-orange.svg)](https://pytorch.org/)
 
-Author: Pong Qi Natalyn (Nanyang Technological University). Supervised by Asst/P Zhang Mengmi.
+Author: Pong Qi Natalyn (Nanyang Technological University).
 
 This is a fork of [ZhangLab-DeepNeuroCogLab/IVSN](https://github.com/ZhangLab-DeepNeuroCogLab/IVSN), used as the foundation for final year project CCDS26-0120, which extends IVSN from a single observer to two coordinating agents. The original README, abstract and framework figures remain in the parent repository. Original MATLAB code: [kreimanlab/VisualSearchZeroShot](https://github.com/kreimanlab/VisualSearchZeroShot).
 
